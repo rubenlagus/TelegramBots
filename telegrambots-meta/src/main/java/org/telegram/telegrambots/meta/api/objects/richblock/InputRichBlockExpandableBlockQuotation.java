@@ -1,5 +1,6 @@
 package org.telegram.telegrambots.meta.api.objects.richblock;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -13,12 +14,16 @@ import lombok.ToString;
 import lombok.experimental.SuperBuilder;
 import lombok.extern.jackson.Jacksonized;
 import org.telegram.telegrambots.meta.api.objects.richtext.RichText;
+import org.telegram.telegrambots.meta.exceptions.TelegramApiValidationException;
+
+import java.util.List;
+import java.util.Objects;
 
 /**
  * @author Ruben Bermudez
- * @version 10.3
+ * @version 10.5
  * A block quotation, corresponding to the HTML tag &lt;blockquote&gt;
- * with custom attribute "collapsed".
+ * with custom attribute "expandable".
  */
 @EqualsAndHashCode(callSuper = false)
 @Getter
@@ -28,12 +33,13 @@ import org.telegram.telegrambots.meta.api.objects.richtext.RichText;
 @AllArgsConstructor
 @SuperBuilder
 @Jacksonized
-@JsonIgnoreProperties(ignoreUnknown = true)
+@JsonIgnoreProperties(value = "text", allowSetters = true, ignoreUnknown = true)
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class InputRichBlockExpandableBlockQuotation implements InputRichBlock {
     public static final String TYPE = "expandable_blockquote";
     private static final String TYPE_FIELD = "type";
     private static final String TEXT_FIELD = "text";
+    private static final String BLOCKS_FIELD = "blocks";
     private static final String CREDIT_FIELD = "credit";
 
     /**
@@ -45,13 +51,87 @@ public class InputRichBlockExpandableBlockQuotation implements InputRichBlock {
     /**
      * Content of the block
      */
-    @JsonProperty(TEXT_FIELD)
+    @JsonProperty(BLOCKS_FIELD)
     @NonNull
-    private RichText text;
+    private List<InputRichBlock> blocks;
 
     /**
      * Optional. Credit of the block
      */
     @JsonProperty(CREDIT_FIELD)
     private RichText credit;
+
+    /**
+     * @deprecated Use {@link #InputRichBlockExpandableBlockQuotation(List, RichText)} with paragraph blocks.
+     */
+    @Deprecated(forRemoval = true)
+    public InputRichBlockExpandableBlockQuotation(RichText text) {
+        this(text, null);
+    }
+
+    /**
+     * @deprecated Use {@link #InputRichBlockExpandableBlockQuotation(List, RichText)} with paragraph blocks.
+     */
+    @Deprecated(forRemoval = true)
+    public InputRichBlockExpandableBlockQuotation(RichText text, RichText credit) {
+        this(legacyTextAsBlocks(text), credit);
+    }
+
+    /**
+     * @deprecated Returns text only when this quotation contains exactly one paragraph.
+     */
+    @Deprecated(forRemoval = true)
+    @JsonIgnore
+    public RichText getText() {
+        if (blocks == null || blocks.size() != 1 || !(blocks.get(0) instanceof InputRichBlockParagraph)) {
+            return null;
+        }
+        return ((InputRichBlockParagraph) blocks.get(0)).getText();
+    }
+
+    /**
+     * @deprecated Replaces the quotation contents with a single paragraph block.
+     */
+    @Deprecated(forRemoval = true)
+    @JsonProperty(TEXT_FIELD)
+    public void setText(@NonNull RichText text) {
+        this.blocks = legacyTextAsBlocks(text);
+    }
+
+    private static List<InputRichBlock> legacyTextAsBlocks(RichText text) {
+        return List.of(InputRichBlockParagraph.builder()
+                .text(Objects.requireNonNull(text, "text cannot be null"))
+                .build());
+    }
+
+    @Override
+    public void validate() throws TelegramApiValidationException {
+        for (InputRichBlock block : blocks) {
+            block.validate();
+        }
+    }
+
+    public static abstract class InputRichBlockExpandableBlockQuotationBuilder<C extends InputRichBlockExpandableBlockQuotation,
+            B extends InputRichBlockExpandableBlockQuotationBuilder<C, B>> {
+        private boolean blocksExplicitlySet;
+
+        @JsonProperty(BLOCKS_FIELD)
+        public B blocks(@NonNull List<InputRichBlock> blocks) {
+            this.blocks = Objects.requireNonNull(blocks, "blocks cannot be null");
+            this.blocksExplicitlySet = true;
+            return self();
+        }
+
+        /**
+         * @deprecated Use {@link #blocks(List)} with paragraph blocks.
+         */
+        @Deprecated(forRemoval = true)
+        @JsonProperty(TEXT_FIELD)
+        public B text(@NonNull RichText text) {
+            if (!blocksExplicitlySet) {
+                this.blocks = legacyTextAsBlocks(text);
+            }
+            return self();
+        }
+    }
 }

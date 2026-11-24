@@ -30,7 +30,9 @@ import org.telegram.telegrambots.meta.api.objects.widget.WidgetQuery;
 import org.telegram.telegrambots.meta.api.objects.widget.SharedWidgetQuery;
 
 /**
- * This object represents an incoming update.
+ * This object represents an incoming update. Chosen inline results are sent only when inline feedback is enabled using
+ * {@code inline_feedback_share_denominator} of {@code setMySettings}. Callback queries from messages sent by the bot may
+ * identify their message using {@code message} or {@code inline_message_id}, depending on {@code callback_query_mode}.
  * @apiNote Only one of the optional parameters can be present in any given update.
  * @author Ruben Bermudez
  * @version 1.0
@@ -82,19 +84,22 @@ public class Update implements BotApiObject {
     private Message message;
     /**
      * Optional.
-     * New incoming inline query
+     * New incoming inline query. Its location is included when the bot requests it using
+     * {@code needs_inline_query_location} in {@code setMySettings}.
      */
     @JsonProperty(INLINEQUERY_FIELD)
     private InlineQuery inlineQuery;
     /**
      * Optional.
-     * The result of an inline query that was chosen by a user and sent to their chat partner
+     * The result of an inline query that was chosen by a user and sent to their chat partner. To receive these updates,
+     * enable inline feedback using {@code inline_feedback_share_denominator} in {@code setMySettings}.
      */
     @JsonProperty(CHOSENINLINEQUERY_FIELD)
     private ChosenInlineQuery chosenInlineQuery;
     /**
      * Optional.
-     * New incoming callback query
+     * New incoming callback query. For buttons in messages sent by the bot, the message representation follows
+     * {@code callback_query_mode} in {@code setMySettings}; buttons sent via inline mode use {@code inline_message_id}.
      */
     @JsonProperty(CALLBACKQUERY_FIELD)
     private CallbackQuery callbackQuery;
