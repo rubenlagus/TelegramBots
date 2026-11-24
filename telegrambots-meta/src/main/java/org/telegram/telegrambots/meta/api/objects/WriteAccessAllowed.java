@@ -13,8 +13,8 @@ import lombok.extern.jackson.Jacksonized;
 import org.telegram.telegrambots.meta.api.interfaces.BotApiObject;
 
 /**
- * This object represents a service message about a user allowing a bot to write messages after adding it to the attachment menu,
- * launching a Web App from a link, or accepting an explicit request from a Web App sent by the method requestWriteAccess.
+ * This object represents a service message about a user allowing a bot to write messages or being invited to the private chat
+ * with the bot by its owner.
  *
  * @author Ruben Bermudez
  * @version 6.4
@@ -33,6 +33,7 @@ public class WriteAccessAllowed implements BotApiObject {
     private static final String FROM_REQUEST_FIELD = "from_request";
     private static final String WEB_APP_NAME_FIELD = "web_app_name";
     private static final String FROM_ATTACHMENT_MENU_FIELD = "from_attachment_menu";
+    private static final String INVITER_FIELD = "inviter";
 
     /**
      * Optional.
@@ -52,4 +53,10 @@ public class WriteAccessAllowed implements BotApiObject {
      */
     @JsonProperty(FROM_ATTACHMENT_MENU_FIELD)
     private Boolean fromAttachmentMenu;
+    /**
+     * Optional. The owner of the bot, if the user was invited to the private chat with the bot by the owner.
+     * Bot owners can invite up to 10 users at once using the bot invite link.
+     */
+    @JsonProperty(INVITER_FIELD)
+    private User inviter;
 }

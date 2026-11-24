@@ -3,6 +3,7 @@ package org.telegram.telegrambots.meta.api.objects;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -11,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * @author Ruben Bermudez
  * @version 9.4
  */
+@SuppressWarnings("removal")
 public class TestUser {
 
     @Test
@@ -85,5 +87,45 @@ public class TestUser {
                 .build();
 
         assertNull(user.getSupportsJoinRequestQueries());
+    }
+
+    @Test
+    public void testLegacyUserConstructorAndBuilderRemainAvailable() {
+        User user = new User(12345L, "Test", true, "Bot", "testbot", "en", true, false, true,
+                false, false, true, false, true, true, true, true, true);
+        User builtUser = User.builder()
+                .id(12345L)
+                .firstName("Test")
+                .isBot(true)
+                .canJoinGroups(true)
+                .supportInlineQueries(true)
+                .build();
+
+        assertTrue(user.getCanJoinGroups());
+        assertTrue(user.getSupportInlineQueries());
+        assertTrue(builtUser.getCanJoinGroups());
+        assertTrue(builtUser.getSupportInlineQueries());
+    }
+
+    @Test
+    public void testDeprecatedUserSettingsAreAvailableWithoutDeprecationOnBotFullInfo() throws Exception {
+        assertTrue(User.class.getMethod("getCanJoinGroups").isAnnotationPresent(Deprecated.class));
+        assertTrue(User.class.getMethod("setCanJoinGroups", Boolean.class).isAnnotationPresent(Deprecated.class));
+        assertTrue(User.UserBuilder.class.getMethod("canJoinGroups", Boolean.class).isAnnotationPresent(Deprecated.class));
+        assertFalse(BotFullInfo.class.getMethod("getCanJoinGroups").isAnnotationPresent(Deprecated.class));
+        assertFalse(BotFullInfo.class.getMethod("setCanJoinGroups", Boolean.class).isAnnotationPresent(Deprecated.class));
+        assertFalse(BotFullInfo.BotFullInfoBuilder.class.getMethod("canJoinGroups", Boolean.class).isAnnotationPresent(Deprecated.class));
+        assertFalse(BotFullInfo.class.getMethod("getSupportsInlineQueries").isAnnotationPresent(Deprecated.class));
+        assertFalse(BotFullInfo.BotFullInfoBuilder.class.getMethod("supportsInlineQueries", Boolean.class).isAnnotationPresent(Deprecated.class));
+
+        BotFullInfo botFullInfo = BotFullInfo.builder()
+                .id(12345L)
+                .firstName("Test")
+                .isBot(true)
+                .canJoinGroups(true)
+                .supportsInlineQueries(true)
+                .build();
+        assertTrue(botFullInfo.getCanJoinGroups());
+        assertTrue(botFullInfo.getSupportsInlineQueries());
     }
 }
