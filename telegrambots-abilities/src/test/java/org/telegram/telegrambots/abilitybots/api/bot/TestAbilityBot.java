@@ -22,6 +22,7 @@ import org.telegram.telegrambots.abilitybots.api.util.Pair;
 import org.telegram.telegrambots.abilitybots.api.util.Trio;
 import org.telegram.telegrambots.meta.api.methods.widget.AnswerWidgetQuery;
 import org.telegram.telegrambots.meta.api.methods.groupadministration.GetChatAdministrators;
+import org.telegram.telegrambots.meta.api.methods.AnswerCallbackQuery;
 import org.telegram.telegrambots.meta.api.methods.send.SendDocument;
 import org.telegram.telegrambots.meta.api.objects.Document;
 import org.telegram.telegrambots.meta.api.objects.File;
@@ -578,6 +579,21 @@ public class TestAbilityBot {
     assertTrue(bot.checkLocality(Trio.of(update, allAbility, TEXT)));
     assertFalse(bot.checkLocality(Trio.of(update, userAbility, TEXT)));
     assertFalse(bot.checkLocality(Trio.of(update, groupAbility, TEXT)));
+  }
+
+  @Test
+  void rejectedInlineCallbackLocalityIsAcknowledged() throws Exception {
+    JsonMapper mapper = new JsonMapper();
+    Update update = mapper.readValue("{\"update_id\":9,\"callback_query\":{\"id\":\"query\","
+        + "\"from\":{\"id\":123,\"first_name\":\"A\",\"is_bot\":false},"
+        + "\"inline_message_id\":\"inline-id\",\"chat_instance\":\"instance\",\"data\":\"x\"}}",
+        Update.class);
+
+    assertFalse(bot.checkLocality(Trio.of(update, DefaultBot.getDefaultBuilder().locality(GROUP).build(), TEXT)));
+
+    ArgumentCaptor<AnswerCallbackQuery> answer = ArgumentCaptor.forClass(AnswerCallbackQuery.class);
+    verify(telegramClient).execute(answer.capture());
+    assertEquals("query", answer.getValue().getCallbackQueryId());
   }
 
   @Test

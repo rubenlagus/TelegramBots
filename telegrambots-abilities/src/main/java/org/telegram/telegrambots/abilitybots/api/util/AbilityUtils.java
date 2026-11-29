@@ -15,9 +15,11 @@ import java.text.MessageFormat;
 import java.util.Locale;
 import java.util.Map;
 import java.util.MissingResourceException;
+import java.util.Objects;
 import java.util.ResourceBundle;
 import java.util.StringJoiner;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 import static java.util.ResourceBundle.Control.FORMAT_PROPERTIES;
@@ -292,6 +294,16 @@ public final class AbilityUtils {
    * An inline-only first encounter cannot be mapped to a chat ID until an accessible callback is seen.
    */
   public static Serializable getReplyFlowKey(Update update, DBContext db, Map<Serializable, Integer> flowStates) {
+    return getReplyFlowKey(update, db, flowStates, null, null);
+  }
+
+  /**
+   * Resolves callback message and inline identities for a reply flow. The optional resolver is called only when
+   * Telegram supplies an inline-only callback and the chat cannot be resolved from a previously observed callback.
+   * Implementations must return a chat ID only when they can securely correlate that callback to the chat.
+   */
+  public static Serializable getReplyFlowKey(Update update, DBContext db, Map<Serializable, Integer> flowStates,
+                                             Integer expectedStateId, Function<Update, Long> callbackQueryChatIdResolver) {
     Serializable key = getReplyFlowKey(update);
     if (!Flag.CALLBACK_QUERY.test(update)) {
       return key;
@@ -304,22 +316,60 @@ public final class AbilityUtils {
 
     String instanceKey = CALLBACK_CHAT_INSTANCE_PREFIX + chatInstance;
     Map<String, Long> chatIdsByInstance = db.getMap(REPLY_FLOW_CHAT_INSTANCES);
-    if (key instanceof Long chatId) {
-      chatIdsByInstance.put(instanceKey, chatId);
-      Integer inlineState = flowStates.get(instanceKey);
-      if (inlineState != null && !flowStates.containsKey(chatId)) {
-        flowStates.remove(instanceKey);
-        flowStates.put(chatId, inlineState);
+    cleanupReplyFlowChatInstanceKeys(chatIdsByInstance, flowStates);
+
+    Long chatId = getChatId(update);
+    boolean accessibleCallback = chatId != null;
+    if (chatId == null && callbackQueryChatIdResolver != null) {
+      chatId = callbackQueryChatIdResolver.apply(update);
+    }
+    if (chatId == null) {
+      chatId = chatIdsByInstance.get(instanceKey);
+    }
+    if (chatId == null) {
+      return instanceKey;
+    }
+
+    Integer inlineState = flowStates.get(instanceKey);
+    Integer chatState = flowStates.get(chatId);
+    if (expectedStateId == null && getChatId(update) == null && inlineState != null) {
+      return instanceKey;
+    }
+    if (expectedStateId != null) {
+      if (Objects.equals(inlineState, expectedStateId) && !Objects.equals(chatState, expectedStateId)) {
+        return instanceKey;
       }
-      return key;
+      if (Objects.equals(chatState, expectedStateId)) {
+        return chatId;
+      }
     }
 
-    if (key.equals(instanceKey) && flowStates.containsKey(instanceKey)) {
-      return key;
+    if (inlineState != null && chatState == null) {
+      flowStates.remove(instanceKey);
+      flowStates.put(chatId, inlineState);
+      chatState = inlineState;
     }
 
-    Long chatId = chatIdsByInstance.get(instanceKey);
-    return chatId == null ? key : chatId;
+    if (accessibleCallback && (inlineState != null || chatState != null)) {
+      chatIdsByInstance.put(instanceKey, chatId);
+    }
+    return chatId;
+  }
+
+  /**
+   * Removes callback identity associations that no longer have an active reply-flow state.
+   */
+  public static void cleanupReplyFlowChatInstanceKeys(DBContext db, Map<Serializable, Integer> flowStates) {
+    cleanupReplyFlowChatInstanceKeys(db.getMap(REPLY_FLOW_CHAT_INSTANCES), flowStates);
+  }
+
+  private static void cleanupReplyFlowChatInstanceKeys(Map<String, Long> chatIdsByInstance,
+                                                        Map<Serializable, Integer> flowStates) {
+    chatIdsByInstance.entrySet().removeIf(entry -> {
+      String instanceKey = entry.getKey();
+      Long chatId = entry.getValue();
+      return !flowStates.containsKey(instanceKey) && !flowStates.containsKey(chatId);
+    });
   }
 
   /**

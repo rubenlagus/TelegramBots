@@ -26,6 +26,6 @@ final class InputRichBlockValidation {
         if (media == null) {
             throw new TelegramApiValidationException("Block media cannot be null", parent);
         }
-        media.validate();
+        media.validateForRichBlock();
     }
 }

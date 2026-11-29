@@ -99,6 +99,9 @@ public class InputRichMessage implements BotApiObject, Validable {
         }
         if (blocks != null) {
             for (InputRichBlock block : blocks) {
+                if (block == null) {
+                    throw new TelegramApiValidationException("Block content cannot be null", this);
+                }
                 block.validate();
             }
         }

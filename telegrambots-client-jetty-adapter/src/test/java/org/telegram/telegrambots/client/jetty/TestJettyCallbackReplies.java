@@ -159,6 +159,7 @@ class TestJettyCallbackReplies {
                 .needsInlineQueryLocation(false)
                 .canJoinGroups(true)
                 .canReadAllGroupMessages(false)
+                .callbackQueryMode("inline")
                 .build();
         respond(TRUE);
 
@@ -171,6 +172,7 @@ class TestJettyCallbackReplies {
         assertFalse(body.get("needs_inline_query_location").booleanValue());
         assertTrue(body.get("can_join_groups").booleanValue());
         assertFalse(body.get("can_read_all_group_messages").booleanValue());
+        assertEquals("inline", body.get("callback_query_mode").asText());
         assertFalse(body.has("can_manage_bots"));
     }
 

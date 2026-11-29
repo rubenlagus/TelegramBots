@@ -131,4 +131,12 @@ public class InputMediaVideo extends InputMedia {
         }
     }
 
+    @Override
+    public void validateForRichBlock() throws TelegramApiValidationException {
+        super.validateForRichBlock();
+        if (cover != null) {
+            cover.validate();
+        }
+    }
+
 }
