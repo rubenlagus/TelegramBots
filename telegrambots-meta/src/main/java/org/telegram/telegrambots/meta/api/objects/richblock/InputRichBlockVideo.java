@@ -13,6 +13,7 @@ import lombok.ToString;
 import lombok.experimental.SuperBuilder;
 import lombok.extern.jackson.Jacksonized;
 import org.telegram.telegrambots.meta.api.objects.media.InputMediaVideo;
+import org.telegram.telegrambots.meta.exceptions.TelegramApiValidationException;
 
 /**
  * @author Ruben Bermudez
@@ -30,6 +31,7 @@ import org.telegram.telegrambots.meta.api.objects.media.InputMediaVideo;
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class InputRichBlockVideo implements InputRichBlock {
+    private static final long serialVersionUID = 5567064393826390280L;
     public static final String TYPE = "video";
     private static final String TYPE_FIELD = "type";
     private static final String VIDEO_FIELD = "video";
@@ -53,4 +55,9 @@ public class InputRichBlockVideo implements InputRichBlock {
      */
     @JsonProperty(CAPTION_FIELD)
     private RichBlockCaption caption;
+
+    @Override
+    public void validate() throws TelegramApiValidationException {
+        InputRichBlockValidation.validateMedia(video, this);
+    }
 }

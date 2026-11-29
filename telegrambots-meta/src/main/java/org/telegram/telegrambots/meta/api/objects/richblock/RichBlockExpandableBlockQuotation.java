@@ -3,7 +3,6 @@ package org.telegram.telegrambots.meta.api.objects.richblock;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NonNull;
@@ -14,6 +13,8 @@ import lombok.experimental.SuperBuilder;
 import lombok.extern.jackson.Jacksonized;
 import org.telegram.telegrambots.meta.api.objects.richtext.RichText;
 
+import java.io.IOException;
+import java.io.ObjectInputStream;
 import java.util.List;
 import java.util.Objects;
 
@@ -28,11 +29,11 @@ import java.util.Objects;
 @Setter
 @ToString
 @RequiredArgsConstructor
-@AllArgsConstructor
 @SuperBuilder
 @Jacksonized
 @JsonIgnoreProperties(value = "text", allowSetters = true, ignoreUnknown = true)
 public class RichBlockExpandableBlockQuotation implements RichBlock {
+    private static final long serialVersionUID = 3453417507965092250L;
     public static final String TYPE = "expandable_blockquote";
     private static final String TYPE_FIELD = "type";
     private static final String TEXT_FIELD = "text";
@@ -51,6 +52,17 @@ public class RichBlockExpandableBlockQuotation implements RichBlock {
     @JsonProperty(BLOCKS_FIELD)
     @NonNull
     private List<RichBlock> blocks;
+
+    /** Retained for compatibility with previously serialized Java objects. */
+    @JsonIgnore
+    @EqualsAndHashCode.Exclude
+    @ToString.Exclude
+    private RichText text;
+
+    public RichBlockExpandableBlockQuotation(List<RichBlock> blocks, RichText credit) {
+        this.blocks = Objects.requireNonNull(blocks, "blocks cannot be null");
+        this.credit = credit;
+    }
 
     /**
      * Optional. Credit of the block
@@ -99,6 +111,14 @@ public class RichBlockExpandableBlockQuotation implements RichBlock {
         return List.of(RichBlockParagraph.builder()
                 .text(Objects.requireNonNull(text, "text cannot be null"))
                 .build());
+    }
+
+    private void readObject(ObjectInputStream input) throws IOException, ClassNotFoundException {
+        input.defaultReadObject();
+        if (blocks == null && text != null) {
+            blocks = legacyTextAsBlocks(text);
+        }
+        text = null;
     }
 
     public static abstract class RichBlockExpandableBlockQuotationBuilder<C extends RichBlockExpandableBlockQuotation,

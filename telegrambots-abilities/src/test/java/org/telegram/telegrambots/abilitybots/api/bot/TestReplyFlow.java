@@ -17,6 +17,8 @@ import org.telegram.telegrambots.abilitybots.api.util.AbilityUtils;
 import org.telegram.telegrambots.meta.api.objects.CallbackQuery;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.api.objects.User;
+import org.telegram.telegrambots.meta.api.objects.chat.Chat;
+import org.telegram.telegrambots.meta.api.objects.message.Message;
 import org.telegram.telegrambots.meta.api.objects.polls.Poll;
 import org.telegram.telegrambots.meta.api.objects.widget.SharedWidgetQuery;
 import org.telegram.telegrambots.meta.api.objects.widget.WidgetQuery;
@@ -182,6 +184,94 @@ public class TestReplyFlow {
     assertEquals(102, states.get(secondKey));
   }
 
+  @Test
+  void accessibleCallbacksContinueThroughInlineCallbacksWithoutMixingChats() {
+    AtomicInteger starts = new AtomicInteger();
+    AtomicInteger completions = new AtomicInteger();
+    Reply completion = Reply.of((unused, update) -> completions.incrementAndGet(),
+        update -> Flag.CALLBACK_QUERY.test(update) && "continue".equals(update.getCallbackQuery().getData()));
+    ReplyFlow flow = ReplyFlow.builder(db, 103)
+        .action((unused, update) -> starts.incrementAndGet())
+        .onlyIf(Flag.CALLBACK_QUERY::test)
+        .next(completion)
+        .build();
+    Update first = accessibleCallbackQuery(1001L, "accessible-instance-1", "start");
+    Update second = accessibleCallbackQuery(1002L, "accessible-instance-2", "start");
+
+    flow.actOn(bot, first);
+    flow.actOn(bot, second);
+
+    Map<Serializable, Integer> states = db.getMap(ReplyFlow.ReplyFlowBuilder.STATES);
+    assertEquals(2, starts.get());
+    assertEquals(103, states.get(1001L));
+    assertEquals(103, states.get(1002L));
+
+    Reply statefulCompletion = flow.nextReplies().iterator().next();
+    Update continueFirst = inlineCallbackQuery("accessible-instance-1", "continue");
+    assertTrue(statefulCompletion.isOkFor(continueFirst));
+    statefulCompletion.actOn(bot, continueFirst);
+    assertEquals(1, completions.get());
+    assertFalse(states.containsKey(1001L));
+    assertEquals(103, states.get(1002L));
+
+    Update continueSecond = inlineCallbackQuery("accessible-instance-2", "continue");
+    assertTrue(statefulCompletion.isOkFor(continueSecond));
+    statefulCompletion.actOn(bot, continueSecond);
+    assertEquals(2, completions.get());
+    assertFalse(states.containsKey(1002L));
+  }
+
+  @Test
+  void inlineStateMigratesWhenAnAccessibleCallbackRevealsItsChatId() {
+    AtomicInteger completions = new AtomicInteger();
+    Reply completion = Reply.of((unused, update) -> completions.incrementAndGet(),
+        update -> Flag.CALLBACK_QUERY.test(update) && "continue".equals(update.getCallbackQuery().getData()));
+    ReplyFlow flow = ReplyFlow.builder(db, 104)
+        .action((unused, update) -> {})
+        .onlyIf(Flag.CALLBACK_QUERY::test)
+        .next(completion)
+        .build();
+    Update inlineStart = inlineCallbackQuery("shared-instance", "start");
+    flow.actOn(bot, inlineStart);
+
+    String inlineKey = AbilityUtils.getReplyFlowKey(inlineStart).toString();
+    Map<Serializable, Integer> states = db.getMap(ReplyFlow.ReplyFlowBuilder.STATES);
+    assertEquals(104, states.get(inlineKey));
+
+    Reply statefulCompletion = flow.nextReplies().iterator().next();
+    Update accessibleContinue = accessibleCallbackQuery(2001L, "shared-instance", "continue");
+    assertTrue(statefulCompletion.isOkFor(accessibleContinue));
+    statefulCompletion.actOn(bot, accessibleContinue);
+
+    assertEquals(1, completions.get());
+    assertFalse(states.containsKey(inlineKey));
+    assertFalse(states.containsKey(2001L));
+  }
+
+  @Test
+  void messageStateIsNotGuessedForAnUnseenInlineChatInstance() {
+    Reply completion = Reply.of((unused, update) -> {},
+        update -> Flag.CALLBACK_QUERY.test(update) && "continue".equals(update.getCallbackQuery().getData()));
+    ReplyFlow flow = ReplyFlow.builder(db, 105)
+        .action((unused, update) -> {})
+        .onlyIf(Flag.MESSAGE::test)
+        .next(completion)
+        .build();
+    Update message = new Update();
+    message.setMessage(Message.builder()
+        .chat(Chat.builder().id(3001L).type("private").build())
+        .build());
+    flow.actOn(bot, message);
+
+    Map<Serializable, Integer> states = db.getMap(ReplyFlow.ReplyFlowBuilder.STATES);
+    Reply statefulCompletion = flow.nextReplies().iterator().next();
+    Update unseenInlineCallback = inlineCallbackQuery("unseen-instance", "continue");
+
+    assertEquals(105, states.get(3001L));
+    assertFalse(statefulCompletion.isOkFor(unseenInlineCallback));
+    assertEquals(105, states.get(3001L));
+  }
+
   private Update inlineWidgetQuery(String chatInstance, String data) {
     Update update = new Update();
     update.setWidgetQuery(WidgetQuery.builder()
@@ -199,6 +289,20 @@ public class TestReplyFlow {
     query.setId("query");
     query.setFrom(User.builder().id(1L).firstName("A").isBot(false).build());
     query.setInlineMessageId("inline-message");
+    query.setChatInstance(chatInstance);
+    query.setData(data);
+    Update update = new Update();
+    update.setCallbackQuery(query);
+    return update;
+  }
+
+  private Update accessibleCallbackQuery(Long chatId, String chatInstance, String data) {
+    CallbackQuery query = new CallbackQuery();
+    query.setId("query");
+    query.setFrom(User.builder().id(999L).firstName("A").isBot(false).build());
+    query.setMessage(Message.builder()
+        .chat(Chat.builder().id(chatId).type("private").build())
+        .build());
     query.setChatInstance(chatInstance);
     query.setData(data);
     Update update = new Update();

@@ -34,6 +34,7 @@ import java.util.List;
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class InputRichBlockListItem implements BotApiObject, Validable {
+    private static final long serialVersionUID = 3807185535350696111L;
     private static final String BLOCKS_FIELD = "blocks";
     private static final String HAS_CHECKBOX_FIELD = "has_checkbox";
     private static final String IS_CHECKED_FIELD = "is_checked";

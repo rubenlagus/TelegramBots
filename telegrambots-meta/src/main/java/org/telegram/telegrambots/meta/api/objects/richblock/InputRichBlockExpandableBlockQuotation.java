@@ -4,7 +4,6 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NonNull;
@@ -16,6 +15,8 @@ import lombok.extern.jackson.Jacksonized;
 import org.telegram.telegrambots.meta.api.objects.richtext.RichText;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiValidationException;
 
+import java.io.IOException;
+import java.io.ObjectInputStream;
 import java.util.List;
 import java.util.Objects;
 
@@ -30,12 +31,12 @@ import java.util.Objects;
 @Setter
 @ToString
 @RequiredArgsConstructor
-@AllArgsConstructor
 @SuperBuilder
 @Jacksonized
 @JsonIgnoreProperties(value = "text", allowSetters = true, ignoreUnknown = true)
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class InputRichBlockExpandableBlockQuotation implements InputRichBlock {
+    private static final long serialVersionUID = -6110144161523423875L;
     public static final String TYPE = "expandable_blockquote";
     private static final String TYPE_FIELD = "type";
     private static final String TEXT_FIELD = "text";
@@ -54,6 +55,17 @@ public class InputRichBlockExpandableBlockQuotation implements InputRichBlock {
     @JsonProperty(BLOCKS_FIELD)
     @NonNull
     private List<InputRichBlock> blocks;
+
+    /** Retained for compatibility with previously serialized Java objects. */
+    @JsonIgnore
+    @EqualsAndHashCode.Exclude
+    @ToString.Exclude
+    private RichText text;
+
+    public InputRichBlockExpandableBlockQuotation(List<InputRichBlock> blocks, RichText credit) {
+        this.blocks = Objects.requireNonNull(blocks, "blocks cannot be null");
+        this.credit = credit;
+    }
 
     /**
      * Optional. Credit of the block
@@ -102,6 +114,14 @@ public class InputRichBlockExpandableBlockQuotation implements InputRichBlock {
         return List.of(InputRichBlockParagraph.builder()
                 .text(Objects.requireNonNull(text, "text cannot be null"))
                 .build());
+    }
+
+    private void readObject(ObjectInputStream input) throws IOException, ClassNotFoundException {
+        input.defaultReadObject();
+        if (blocks == null && text != null) {
+            blocks = legacyTextAsBlocks(text);
+        }
+        text = null;
     }
 
     @Override

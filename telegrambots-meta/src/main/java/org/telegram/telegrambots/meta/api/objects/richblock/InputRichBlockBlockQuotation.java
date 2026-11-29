@@ -33,6 +33,7 @@ import java.util.List;
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class InputRichBlockBlockQuotation implements InputRichBlock {
+    private static final long serialVersionUID = 8742413741092673213L;
     public static final String TYPE = "blockquote";
     private static final String TYPE_FIELD = "type";
     private static final String BLOCKS_FIELD = "blocks";
