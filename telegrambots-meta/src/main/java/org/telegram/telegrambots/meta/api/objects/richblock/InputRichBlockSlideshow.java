@@ -32,6 +32,7 @@ import java.util.List;
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class InputRichBlockSlideshow implements InputRichBlock {
+    private static final long serialVersionUID = 6760481106338826067L;
     public static final String TYPE = "slideshow";
     private static final String TYPE_FIELD = "type";
     private static final String BLOCKS_FIELD = "blocks";

@@ -109,7 +109,7 @@ public class ReplyFlow extends Reply {
     public ReplyFlowBuilder next(Reply nextReply) {
       List<Predicate<Update>> statefulConditions = toStateful(nextReply.conditions());
       BiConsumer<BaseAbilityBot, Update> statefulAction = nextReply.action().andThen((unused, upd) -> {
-        Serializable stateKey = AbilityUtils.getReplyFlowKey(upd);
+        Serializable stateKey = stateKey(upd);
         if (stateKey != null) {
           db.<Serializable, Integer>getMap(STATES).remove(stateKey);
         }
@@ -135,14 +135,14 @@ public class ReplyFlow extends Reply {
       BiConsumer<BaseAbilityBot, Update> stateTransition;
       if (nextReplies.size() > 0) {
          stateTransition = (bot, upd) -> {
-          Serializable stateKey = AbilityUtils.getReplyFlowKey(upd);
+          Serializable stateKey = stateKey(upd);
           if (stateKey != null) {
             db.<Serializable, Integer>getMap(STATES).put(stateKey, id);
           }
         };
       } else {
         stateTransition = (bot, upd) -> {
-          Serializable stateKey = AbilityUtils.getReplyFlowKey(upd);
+          Serializable stateKey = stateKey(upd);
           if (stateKey != null) {
             db.<Serializable, Integer>getMap(STATES).remove(stateKey);
           }
@@ -151,11 +151,11 @@ public class ReplyFlow extends Reply {
 
       List<Predicate<Update>> flowConditions = new ArrayList<>(conds);
       if (!nextReplies.isEmpty()) {
-        flowConditions.add(upd -> AbilityUtils.getReplyFlowKey(upd) != null);
+        flowConditions.add(upd -> stateKey(upd) != null);
       }
 
       BiConsumer<BaseAbilityBot, Update> statefulAction = (bot, upd) -> {
-        if (nextReplies.size() > 0 && AbilityUtils.getReplyFlowKey(upd) == null) {
+        if (nextReplies.size() > 0 && stateKey(upd) == null) {
           return;
         }
         if (validator == null || validator.test(upd)) {
@@ -175,7 +175,7 @@ public class ReplyFlow extends Reply {
     private List<Predicate<Update>> toStateful(List<Predicate<Update>> conditions) {
       List<Predicate<Update>> statefulConditions = newArrayList(conditions);
       statefulConditions.add(0, upd -> {
-        Serializable stateKey = AbilityUtils.getReplyFlowKey(upd);
+        Serializable stateKey = stateKey(upd);
         if (stateKey == null) {
           return false;
         }
@@ -183,6 +183,10 @@ public class ReplyFlow extends Reply {
         return id == stateId;
       });
       return statefulConditions;
+    }
+
+    private Serializable stateKey(Update update) {
+      return AbilityUtils.getReplyFlowKey(update, db, db.<Serializable, Integer>getMap(STATES));
     }
   }
 }

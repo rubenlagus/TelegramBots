@@ -41,6 +41,13 @@ class TestSetMySettings {
 
         assertEquals(SetMySettings.PATH, json.get("method").stringValue());
         assertEquals("setMySettings", json.get("method").stringValue());
+        for (String field : List.of("supports_inline_queries", "needs_inline_query_location", "can_join_groups",
+                "can_read_all_group_messages", "can_connect_to_business", "can_manage_bots", "supports_guest_queries",
+                "supports_join_request_queries", "has_topics_enabled", "allows_users_to_create_topics",
+                "has_topic_sidebar", "can_communicate_with_bots")) {
+            assertTrue(json.get(field).isBoolean(), field + " should be serialized as a JSON boolean");
+        }
+        assertTrue(json.get("inline_feedback_share_denominator").isIntegralNumber());
         assertFalse(json.get("supports_inline_queries").booleanValue());
         assertEquals("", json.get("inline_query_placeholder").stringValue());
         assertFalse(json.get("needs_inline_query_location").booleanValue());
@@ -140,6 +147,20 @@ class TestSetMySettings {
                     .build();
             assertDoesNotThrow(settings::validate);
         }
+    }
+
+    @Test
+    void testDefaultModeCanBeSentWithSparseSettings() throws Exception {
+        JsonNode json = jsonMapper.readTree(jsonMapper.writeValueAsString(SetMySettings.builder()
+                .callbackQueryMode("default")
+                .inlineFeedbackShareDenominator(0)
+                .build()));
+
+        assertEquals("default", json.get("callback_query_mode").stringValue());
+        assertTrue(json.get("inline_feedback_share_denominator").isIntegralNumber());
+        assertEquals(0, json.get("inline_feedback_share_denominator").intValue());
+        assertFalse(json.has("supports_inline_queries"));
+        assertFalse(json.has("can_join_groups"));
     }
 
     @Test

@@ -1,6 +1,7 @@
 package org.telegram.telegrambots.meta.api.objects.richblock;
 
 import org.telegram.telegrambots.meta.api.interfaces.BotApiObject;
+import org.telegram.telegrambots.meta.api.objects.media.InputMedia;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiValidationException;
 
 import java.util.List;
@@ -19,5 +20,12 @@ final class InputRichBlockValidation {
             }
             block.validate();
         }
+    }
+
+    static void validateMedia(InputMedia media, BotApiObject parent) throws TelegramApiValidationException {
+        if (media == null) {
+            throw new TelegramApiValidationException("Block media cannot be null", parent);
+        }
+        media.validate();
     }
 }

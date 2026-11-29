@@ -61,7 +61,13 @@ public class InputRichBlockButtons implements InputRichBlock {
 
     @Override
     public void validate() throws TelegramApiValidationException {
+        if (buttons == null) {
+            throw new TelegramApiValidationException("Buttons cannot be null", this);
+        }
         for (RichMessageButton button : buttons) {
+            if (button == null) {
+                throw new TelegramApiValidationException("Button cannot be null", this);
+            }
             button.validate();
         }
     }

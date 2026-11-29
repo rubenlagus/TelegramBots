@@ -13,6 +13,7 @@ import org.telegram.telegrambots.meta.api.objects.widget.WidgetQuery;
 import java.io.Serializable;
 import java.text.MessageFormat;
 import java.util.Locale;
+import java.util.Map;
 import java.util.MissingResourceException;
 import java.util.ResourceBundle;
 import java.util.StringJoiner;
@@ -29,6 +30,8 @@ import static org.apache.commons.lang3.StringUtils.isEmpty;
  * Helper and utility methods
  */
 public final class AbilityUtils {
+  private static final String REPLY_FLOW_CHAT_INSTANCES = "reply_flow_chat_instance_keys";
+  private static final String CALLBACK_CHAT_INSTANCE_PREFIX = "callback-chat-instance:";
   public static User EMPTY_USER = new User(0L, "", false);
 
   private AbilityUtils() {
@@ -282,6 +285,36 @@ public final class AbilityUtils {
       return null;
     }
     return getChatId(update);
+  }
+
+  /**
+   * Resolves callback message and inline identities to a shared reply-flow key when both are observed.
+   * An inline-only first encounter cannot be mapped to a chat ID until an accessible callback is seen.
+   */
+  public static Serializable getReplyFlowKey(Update update, DBContext db, Map<Serializable, Integer> flowStates) {
+    Serializable key = getReplyFlowKey(update);
+    if (!Flag.CALLBACK_QUERY.test(update)) {
+      return key;
+    }
+
+    String chatInstance = update.getCallbackQuery().getChatInstance();
+    if (chatInstance == null || chatInstance.isEmpty()) {
+      return key;
+    }
+
+    String instanceKey = CALLBACK_CHAT_INSTANCE_PREFIX + chatInstance;
+    Map<String, Long> chatIdsByInstance = db.getMap(REPLY_FLOW_CHAT_INSTANCES);
+    if (key instanceof Long chatId) {
+      chatIdsByInstance.put(instanceKey, chatId);
+      Integer inlineState = flowStates.remove(instanceKey);
+      if (inlineState != null) {
+        flowStates.putIfAbsent(chatId, inlineState);
+      }
+      return key;
+    }
+
+    Long chatId = chatIdsByInstance.get(instanceKey);
+    return chatId == null ? key : chatId;
   }
 
   /**
