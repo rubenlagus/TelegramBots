@@ -26,6 +26,7 @@ import java.util.List;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @SuppressWarnings("removal")
 public class BotFullInfo extends User {
+    private static final long serialVersionUID = 1L;
     @JsonProperty("active_usernames")
     private List<String> activeUsernames;
     @JsonProperty("inline_query_placeholder")

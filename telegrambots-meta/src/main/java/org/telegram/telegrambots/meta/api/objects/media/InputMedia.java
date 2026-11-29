@@ -156,6 +156,20 @@ public abstract class InputMedia implements Validable, BotApiObject, InputPollMe
 
     @Override
     public void validate() throws TelegramApiValidationException {
+        validateMediaReference();
+        if (parseMode != null && (captionEntities != null && !captionEntities.isEmpty())) {
+            throw new TelegramApiValidationException("Parse mode can't be enabled if Entities are provided", this);
+        }
+    }
+
+    /**
+     * Validates the media reference without checking caption options that are ignored by rich blocks.
+     */
+    public void validateForRichBlock() throws TelegramApiValidationException {
+        validateMediaReference();
+    }
+
+    protected void validateMediaReference() throws TelegramApiValidationException {
         if (isNewMedia) {
             if (mediaName == null || mediaName.isEmpty()) {
                 throw new TelegramApiValidationException("Media name can't be empty", this);
@@ -163,11 +177,8 @@ public abstract class InputMedia implements Validable, BotApiObject, InputPollMe
             if (newMediaFile == null && newMediaStream == null) {
                 throw new TelegramApiValidationException("Media can't be empty", this);
             }
-        } else if (media.isEmpty()) {
+        } else if (media == null || media.isEmpty()) {
             throw new TelegramApiValidationException("Media can't be empty", this);
-        }
-        if (parseMode != null && (captionEntities != null && !captionEntities.isEmpty())) {
-            throw new TelegramApiValidationException("Parse mode can't be enabled if Entities are provided", this);
         }
     }
 

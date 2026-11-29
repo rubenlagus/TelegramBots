@@ -23,6 +23,7 @@ import org.telegram.telegrambots.abilitybots.api.util.Pair;
 import org.telegram.telegrambots.abilitybots.api.util.Trio;
 import org.telegram.telegrambots.longpolling.util.LongPollingSingleThreadUpdateConsumer;
 import org.telegram.telegrambots.meta.api.methods.groupadministration.GetChatAdministrators;
+import org.telegram.telegrambots.meta.api.methods.AnswerCallbackQuery;
 import org.telegram.telegrambots.meta.api.methods.widget.AnswerWidgetQuery;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.api.objects.User;
@@ -583,6 +584,13 @@ public abstract class BaseAbilityBot implements AbilityExtension, LongPollingSin
      * @param ability ability that was attempted to be executed
      */
     protected void onLocalityViolation(Update update, Ability ability) {
+        if (Flag.CALLBACK_QUERY.test(update) && getChatId(update) == null) {
+            String callbackQueryId = update.getCallbackQuery().getId();
+            if (callbackQueryId != null) {
+                silent.execute(AnswerCallbackQuery.builder().callbackQueryId(callbackQueryId).build());
+            }
+            return;
+        }
         if (answerWidgetQuery(update)) {
             return;
         }

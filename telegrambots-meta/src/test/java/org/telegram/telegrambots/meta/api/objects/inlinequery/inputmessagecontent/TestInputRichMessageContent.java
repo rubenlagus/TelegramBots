@@ -12,6 +12,7 @@ import org.telegram.telegrambots.meta.exceptions.TelegramApiValidationException;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
+import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -66,6 +67,17 @@ public class TestInputRichMessageContent {
 
         assertThrows(TelegramApiValidationException.class, content::validate);
         assertThrows(TelegramApiValidationException.class, answer::validate);
+    }
+
+    @Test
+    public void testTopLevelNullRichBlockUsesValidationException() {
+        InputRichMessage richMessage = InputRichMessage.builder()
+                .blocks(Collections.singletonList(null))
+                .build();
+        InputRichMessageContent content = InputRichMessageContent.builder().richMessage(richMessage).build();
+
+        assertThrows(TelegramApiValidationException.class, richMessage::validate);
+        assertThrows(TelegramApiValidationException.class, content::validate);
     }
 
     @Test

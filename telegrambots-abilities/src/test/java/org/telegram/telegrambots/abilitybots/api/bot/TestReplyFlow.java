@@ -213,12 +213,16 @@ public class TestReplyFlow {
     assertEquals(1, completions.get());
     assertFalse(states.containsKey(1001L));
     assertEquals(103, states.get(1002L));
+    assertFalse(db.<String, Long>getMap("reply_flow_chat_instance_keys")
+        .containsKey("callback-chat-instance:accessible-instance-1"));
 
     Update continueSecond = inlineCallbackQuery("accessible-instance-2", "continue");
     assertTrue(statefulCompletion.isOkFor(continueSecond));
     statefulCompletion.actOn(bot, continueSecond);
     assertEquals(2, completions.get());
     assertFalse(states.containsKey(1002L));
+    assertFalse(db.<String, Long>getMap("reply_flow_chat_instance_keys")
+        .containsKey("callback-chat-instance:accessible-instance-2"));
   }
 
   @Test
@@ -263,6 +267,22 @@ public class TestReplyFlow {
     assertEquals(202, states.get(inlineKey));
     assertEquals(inlineKey, AbilityUtils.getReplyFlowKey(
         inlineCallbackQuery("collision-instance", "continue"), db, states));
+
+    AtomicInteger completions = new AtomicInteger();
+    ReplyFlow inlineFlow = ReplyFlow.builder(db, 202)
+        .action((unused, update) -> {})
+        .onlyIf(Flag.CALLBACK_QUERY::test)
+        .next(Reply.of((unused, update) -> completions.incrementAndGet(), update -> true))
+        .build();
+    Reply statefulCompletion = inlineFlow.nextReplies().iterator().next();
+    Update continueInlineFlow = accessibleCallbackQuery(2002L, "collision-instance", "continue");
+
+    assertTrue(statefulCompletion.isOkFor(continueInlineFlow));
+    statefulCompletion.actOn(bot, continueInlineFlow);
+
+    assertEquals(1, completions.get());
+    assertEquals(201, states.get(2002L));
+    assertFalse(states.containsKey(inlineKey));
   }
 
   @Test
@@ -287,6 +307,38 @@ public class TestReplyFlow {
     assertEquals(105, states.get(3001L));
     assertFalse(statefulCompletion.isOkFor(unseenInlineCallback));
     assertEquals(105, states.get(3001L));
+  }
+
+  @Test
+  void configuredResolverCorrelatesInlineOnlyCallbackWithMessageFlow() {
+    AtomicInteger completions = new AtomicInteger();
+    Reply completion = Reply.of((unused, update) -> completions.incrementAndGet(),
+        update -> Flag.CALLBACK_QUERY.test(update) && "continue".equals(update.getCallbackQuery().getData()));
+    ReplyFlow flow = ReplyFlow.builder(db, 106)
+        .action((unused, update) -> {})
+        .onlyIf(Flag.MESSAGE::test)
+        .callbackQueryChatIdResolver(update -> 3001L)
+        .next(completion)
+        .build();
+    Update message = new Update();
+    message.setMessage(Message.builder().chat(Chat.builder().id(3001L).type("private").build()).build());
+    flow.actOn(bot, message);
+    Reply statefulCompletion = flow.nextReplies().iterator().next();
+    Update callback = inlineCallbackQuery("resolved-instance", "continue");
+
+    assertTrue(statefulCompletion.isOkFor(callback));
+    statefulCompletion.actOn(bot, callback);
+
+    assertEquals(1, completions.get());
+    assertFalse(db.<Serializable, Integer>getMap(ReplyFlow.ReplyFlowBuilder.STATES).containsKey(3001L));
+  }
+
+  @Test
+  void unrelatedAccessibleCallbackDoesNotPersistChatInstanceMapping() {
+    AbilityUtils.getReplyFlowKey(accessibleCallbackQuery(4001L, "unrelated-instance", "button"), db,
+        db.<Serializable, Integer>getMap(ReplyFlow.ReplyFlowBuilder.STATES));
+
+    assertTrue(db.<String, Long>getMap("reply_flow_chat_instance_keys").isEmpty());
   }
 
   private Update inlineWidgetQuery(String chatInstance, String data) {

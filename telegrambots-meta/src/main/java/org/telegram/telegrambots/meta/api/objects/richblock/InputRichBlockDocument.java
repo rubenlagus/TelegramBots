@@ -31,6 +31,7 @@ import org.telegram.telegrambots.meta.exceptions.TelegramApiValidationException;
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class InputRichBlockDocument implements InputRichBlock {
+    private static final long serialVersionUID = -7704263894079099803L;
     public static final String TYPE = "document";
     private static final String TYPE_FIELD = "type";
     private static final String DOCUMENT_FIELD = "document";

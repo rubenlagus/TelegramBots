@@ -2,6 +2,7 @@ package org.telegram.telegrambots.meta.api.objects.richblock;
 
 import org.junit.jupiter.api.Test;
 import org.telegram.telegrambots.meta.api.objects.LoginUrl;
+import org.telegram.telegrambots.meta.api.objects.MessageEntity;
 import org.telegram.telegrambots.meta.api.objects.media.InputMediaDocument;
 import org.telegram.telegrambots.meta.api.objects.media.InputMediaPhoto;
 import org.telegram.telegrambots.meta.api.objects.richtext.RichTextPlain;
@@ -298,6 +299,25 @@ class TestExpandableBlockQuotationCompatibility {
         assertDoesNotThrow(oneButton::validate);
         assertDoesNotThrow(eightButtons::validate);
         assertThrows(TelegramApiValidationException.class, tooManyButtons::validate);
+    }
+
+    @Test
+    void testRichBlockDocumentSerializationUidRemainsCompatible() {
+        assertEquals(-7704263894079099803L,
+                ObjectStreamClass.lookup(InputRichBlockDocument.class).getSerialVersionUID());
+    }
+
+    @Test
+    void testRichBlockMediaIgnoresCaptionValidationOptions() {
+        InputRichBlockPhoto photo = InputRichBlockPhoto.builder()
+                .photo(InputMediaPhoto.builder()
+                        .media("existing-file-id")
+                        .parseMode("HTML")
+                        .captionEntity(MessageEntity.builder().type("bold").offset(0).length(1).build())
+                        .build())
+                .build();
+
+        assertDoesNotThrow(photo::validate);
     }
 
     @Test
