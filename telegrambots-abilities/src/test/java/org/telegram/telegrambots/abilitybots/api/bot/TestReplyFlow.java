@@ -249,6 +249,23 @@ public class TestReplyFlow {
   }
 
   @Test
+  void inlineStateIsPreservedWhenAccessibleCallbackChatAlreadyHasAState() {
+    Map<Serializable, Integer> states = db.getMap(ReplyFlow.ReplyFlowBuilder.STATES);
+    String inlineKey = AbilityUtils.getReplyFlowKey(inlineCallbackQuery("collision-instance", "start")).toString();
+    states.put(2002L, 201);
+    states.put(inlineKey, 202);
+
+    Serializable accessibleKey = AbilityUtils.getReplyFlowKey(
+        accessibleCallbackQuery(2002L, "collision-instance", "unrelated"), db, states);
+
+    assertEquals(2002L, accessibleKey);
+    assertEquals(201, states.get(2002L));
+    assertEquals(202, states.get(inlineKey));
+    assertEquals(inlineKey, AbilityUtils.getReplyFlowKey(
+        inlineCallbackQuery("collision-instance", "continue"), db, states));
+  }
+
+  @Test
   void messageStateIsNotGuessedForAnUnseenInlineChatInstance() {
     Reply completion = Reply.of((unused, update) -> {},
         update -> Flag.CALLBACK_QUERY.test(update) && "continue".equals(update.getCallbackQuery().getData()));

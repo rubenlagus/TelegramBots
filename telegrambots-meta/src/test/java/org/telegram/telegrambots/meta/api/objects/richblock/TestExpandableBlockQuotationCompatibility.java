@@ -2,6 +2,7 @@ package org.telegram.telegrambots.meta.api.objects.richblock;
 
 import org.junit.jupiter.api.Test;
 import org.telegram.telegrambots.meta.api.objects.LoginUrl;
+import org.telegram.telegrambots.meta.api.objects.media.InputMediaDocument;
 import org.telegram.telegrambots.meta.api.objects.media.InputMediaPhoto;
 import org.telegram.telegrambots.meta.api.objects.richtext.RichTextPlain;
 import org.telegram.telegrambots.meta.api.objects.richtext.RichMessageButton;
@@ -16,6 +17,7 @@ import java.util.Base64;
 import java.util.Collections;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -264,6 +266,38 @@ class TestExpandableBlockQuotationCompatibility {
 
         assertThrows(TelegramApiValidationException.class, quotationWithInvalidPhoto::validate);
         assertThrows(TelegramApiValidationException.class, quotationWithNullButton::validate);
+    }
+
+    @Test
+    void testInputExpandableQuotationValidatesNestedDocumentsAndButtonCounts() {
+        InputRichBlockDocument invalidDocument = InputRichBlockDocument.builder()
+                .document(new InputMediaDocument(""))
+                .build();
+        InputRichBlockExpandableBlockQuotation quotationWithInvalidDocument = InputRichBlockExpandableBlockQuotation.builder()
+                .blocks(List.of(invalidDocument))
+                .build();
+        InputRichBlockButtons noButtons = InputRichBlockButtons.builder()
+                .buttons(List.<RichMessageButton>of())
+                .build();
+        RichMessageButton validButton = RichMessageButton.builder()
+                .text(new RichTextPlain("Button"))
+                .callbackData("button")
+                .build();
+        InputRichBlockButtons oneButton = InputRichBlockButtons.builder()
+                .buttons(List.of(validButton))
+                .build();
+        InputRichBlockButtons eightButtons = InputRichBlockButtons.builder()
+                .buttons(Collections.nCopies(8, validButton))
+                .build();
+        InputRichBlockButtons tooManyButtons = InputRichBlockButtons.builder()
+                .buttons(Collections.nCopies(9, validButton))
+                .build();
+
+        assertThrows(TelegramApiValidationException.class, quotationWithInvalidDocument::validate);
+        assertThrows(TelegramApiValidationException.class, noButtons::validate);
+        assertDoesNotThrow(oneButton::validate);
+        assertDoesNotThrow(eightButtons::validate);
+        assertThrows(TelegramApiValidationException.class, tooManyButtons::validate);
     }
 
     @Test
