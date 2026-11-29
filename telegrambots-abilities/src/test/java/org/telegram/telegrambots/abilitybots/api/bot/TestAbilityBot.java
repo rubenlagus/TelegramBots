@@ -565,6 +565,22 @@ public class TestAbilityBot {
   }
 
   @Test
+  void inlineCallbackQueryLocalityRequiresAChatMessage() throws Exception {
+    JsonMapper mapper = new JsonMapper();
+    Update update = mapper.readValue("{\"update_id\":9,\"callback_query\":{\"id\":\"query\","
+        + "\"from\":{\"id\":123,\"first_name\":\"A\",\"is_bot\":false},"
+        + "\"inline_message_id\":\"inline-id\",\"chat_instance\":\"instance\",\"data\":\"x\"}}",
+        Update.class);
+    Ability allAbility = DefaultBot.getDefaultBuilder().locality(ALL).build();
+    Ability userAbility = DefaultBot.getDefaultBuilder().locality(Locality.USER).build();
+    Ability groupAbility = DefaultBot.getDefaultBuilder().locality(GROUP).build();
+
+    assertTrue(bot.checkLocality(Trio.of(update, allAbility, TEXT)));
+    assertFalse(bot.checkLocality(Trio.of(update, userAbility, TEXT)));
+    assertFalse(bot.checkLocality(Trio.of(update, groupAbility, TEXT)));
+  }
+
+  @Test
   void widgetQueriesWithoutChatAreHandledSafelyByPrivacyChecks() throws Exception {
     JsonMapper mapper = new JsonMapper();
     String query = "\"id\":\"q\",\"from\":{\"id\":123,\"first_name\":\"A\",\"is_bot\":false},"

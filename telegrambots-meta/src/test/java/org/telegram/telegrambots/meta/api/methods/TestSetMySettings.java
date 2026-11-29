@@ -1,6 +1,7 @@
 package org.telegram.telegrambots.meta.api.methods;
 
 import org.junit.jupiter.api.Test;
+import org.telegram.telegrambots.meta.exceptions.TelegramApiRequestException;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiValidationException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -39,6 +40,7 @@ class TestSetMySettings {
         JsonNode json = jsonMapper.readTree(jsonMapper.writeValueAsString(settings));
 
         assertEquals(SetMySettings.PATH, json.get("method").stringValue());
+        assertEquals("setMySettings", json.get("method").stringValue());
         assertFalse(json.get("supports_inline_queries").booleanValue());
         assertEquals("", json.get("inline_query_placeholder").stringValue());
         assertFalse(json.get("needs_inline_query_location").booleanValue());
@@ -70,6 +72,60 @@ class TestSetMySettings {
     }
 
     @Test
+    void testEveryUnsetSettingIsOmittedFromEmptyRequest() throws Exception {
+        JsonNode json = jsonMapper.readTree(jsonMapper.writeValueAsString(SetMySettings.builder().build()));
+        List<String> settingFields = List.of("supports_inline_queries", "inline_query_placeholder",
+                "needs_inline_query_location", "inline_feedback_share_denominator", "can_join_groups",
+                "can_read_all_group_messages", "can_connect_to_business", "can_manage_bots",
+                "supports_guest_queries", "supports_join_request_queries", "has_topics_enabled",
+                "allows_users_to_create_topics", "has_topic_sidebar", "can_communicate_with_bots",
+                "callback_query_mode");
+
+        for (String field : settingFields) {
+            assertFalse(json.has(field), field + " should be omitted when unset");
+        }
+        assertDoesNotThrow(() -> new SetMySettings().validate());
+    }
+
+    @Test
+    void testTrueSettingsAndNonemptyPlaceholderAreSerialized() throws Exception {
+        SetMySettings settings = SetMySettings.builder()
+                .supportsInlineQueries(true)
+                .inlineQueryPlaceholder("Search here")
+                .needsInlineQueryLocation(true)
+                .inlineFeedbackShareDenominator(1000)
+                .canJoinGroups(true)
+                .canReadAllGroupMessages(true)
+                .canConnectToBusiness(true)
+                .canManageBots(true)
+                .supportsGuestQueries(true)
+                .supportsJoinRequestQueries(true)
+                .hasTopicsEnabled(true)
+                .allowsUsersToCreateTopics(true)
+                .hasTopicSidebar(true)
+                .canCommunicateWithBots(true)
+                .callbackQueryMode("auto")
+                .build();
+        JsonNode json = jsonMapper.readTree(jsonMapper.writeValueAsString(settings));
+
+        assertTrue(json.get("supports_inline_queries").booleanValue());
+        assertEquals("Search here", json.get("inline_query_placeholder").stringValue());
+        assertTrue(json.get("needs_inline_query_location").booleanValue());
+        assertEquals(1000, json.get("inline_feedback_share_denominator").intValue());
+        assertTrue(json.get("can_join_groups").booleanValue());
+        assertTrue(json.get("can_read_all_group_messages").booleanValue());
+        assertTrue(json.get("can_connect_to_business").booleanValue());
+        assertTrue(json.get("can_manage_bots").booleanValue());
+        assertTrue(json.get("supports_guest_queries").booleanValue());
+        assertTrue(json.get("supports_join_request_queries").booleanValue());
+        assertTrue(json.get("has_topics_enabled").booleanValue());
+        assertTrue(json.get("allows_users_to_create_topics").booleanValue());
+        assertTrue(json.get("has_topic_sidebar").booleanValue());
+        assertTrue(json.get("can_communicate_with_bots").booleanValue());
+        assertEquals("auto", json.get("callback_query_mode").stringValue());
+    }
+
+    @Test
     void testAllowedFeedbackDenominatorsAndCallbackModes() {
         for (Integer denominator : List.of(0, 1, 10, 100, 1000)) {
             SetMySettings settings = SetMySettings.builder()
@@ -88,15 +144,19 @@ class TestSetMySettings {
 
     @Test
     void testRejectedFeedbackDenominatorsAndCallbackModes() {
-        SetMySettings invalidDenominator = SetMySettings.builder()
-                .inlineFeedbackShareDenominator(2)
-                .build();
-        SetMySettings invalidCallbackQueryMode = SetMySettings.builder()
-                .callbackQueryMode("AUTO")
-                .build();
+        for (Integer denominator : List.of(-1, 2, 9, 11, 99, 101, 999, 1001)) {
+            SetMySettings invalidDenominator = SetMySettings.builder()
+                    .inlineFeedbackShareDenominator(denominator)
+                    .build();
+            assertThrows(TelegramApiValidationException.class, invalidDenominator::validate);
+        }
 
-        assertThrows(TelegramApiValidationException.class, invalidDenominator::validate);
-        assertThrows(TelegramApiValidationException.class, invalidCallbackQueryMode::validate);
+        for (String mode : List.of("", " ", " default", "default ", "AUTO", "unknown")) {
+            SetMySettings invalidCallbackQueryMode = SetMySettings.builder()
+                    .callbackQueryMode(mode)
+                    .build();
+            assertThrows(TelegramApiValidationException.class, invalidCallbackQueryMode::validate);
+        }
     }
 
     @Test
@@ -105,5 +165,15 @@ class TestSetMySettings {
 
         assertTrue(method.deserializeResponse("{\"ok\":true,\"result\":true}"));
         assertFalse(method.deserializeResponse("{\"ok\":true,\"result\":false}"));
+    }
+
+    @Test
+    void testApiErrorResponseIsPreserved() {
+        TelegramApiRequestException exception = assertThrows(TelegramApiRequestException.class,
+                () -> new SetMySettings().deserializeResponse(
+                        "{\"ok\":false,\"error_code\":400,\"description\":\"Bad Request\"}"));
+
+        assertEquals(400, exception.getErrorCode());
+        assertEquals("Bad Request", exception.getApiResponse());
     }
 }

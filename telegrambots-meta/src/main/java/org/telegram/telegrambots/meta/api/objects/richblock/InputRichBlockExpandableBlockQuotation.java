@@ -106,9 +106,7 @@ public class InputRichBlockExpandableBlockQuotation implements InputRichBlock {
 
     @Override
     public void validate() throws TelegramApiValidationException {
-        for (InputRichBlock block : blocks) {
-            block.validate();
-        }
+        InputRichBlockValidation.validateBlocks(blocks, this);
     }
 
     public static abstract class InputRichBlockExpandableBlockQuotationBuilder<C extends InputRichBlockExpandableBlockQuotation,
@@ -127,8 +125,8 @@ public class InputRichBlockExpandableBlockQuotation implements InputRichBlock {
          */
         @Deprecated(forRemoval = true)
         @JsonProperty(TEXT_FIELD)
-        public B text(@NonNull RichText text) {
-            if (!blocksExplicitlySet) {
+        public B text(RichText text) {
+            if (!blocksExplicitlySet && text != null) {
                 this.blocks = legacyTextAsBlocks(text);
             }
             return self();

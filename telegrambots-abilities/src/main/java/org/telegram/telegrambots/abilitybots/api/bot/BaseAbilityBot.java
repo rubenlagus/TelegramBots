@@ -554,8 +554,10 @@ public abstract class BaseAbilityBot implements AbilityExtension, LongPollingSin
         Locality abilityLocality = trio.b().locality();
         Boolean widgetUserMessage = AbilityUtils.isWidgetQueryFromUserChat(update);
         boolean widgetUpdate = Flag.WIDGET_QUERY.test(update) || Flag.SHARED_WIDGET_QUERY.test(update);
+        boolean callbackLocalityUnknown = Flag.CALLBACK_QUERY.test(update)
+                && update.getCallbackQuery().getMessage() == null;
         boolean isOk;
-        if (widgetUpdate && widgetUserMessage == null) {
+        if ((widgetUpdate && widgetUserMessage == null) || callbackLocalityUnknown) {
             isOk = abilityLocality == Locality.ALL;
         } else {
             Locality locality = (widgetUpdate ? widgetUserMessage : isUserMessage(update)) ? Locality.USER : Locality.GROUP;
