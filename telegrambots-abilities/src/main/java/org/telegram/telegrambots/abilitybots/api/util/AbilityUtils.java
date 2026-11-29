@@ -306,10 +306,15 @@ public final class AbilityUtils {
     Map<String, Long> chatIdsByInstance = db.getMap(REPLY_FLOW_CHAT_INSTANCES);
     if (key instanceof Long chatId) {
       chatIdsByInstance.put(instanceKey, chatId);
-      Integer inlineState = flowStates.remove(instanceKey);
-      if (inlineState != null) {
-        flowStates.putIfAbsent(chatId, inlineState);
+      Integer inlineState = flowStates.get(instanceKey);
+      if (inlineState != null && !flowStates.containsKey(chatId)) {
+        flowStates.remove(instanceKey);
+        flowStates.put(chatId, inlineState);
       }
+      return key;
+    }
+
+    if (key.equals(instanceKey) && flowStates.containsKey(instanceKey)) {
       return key;
     }
 

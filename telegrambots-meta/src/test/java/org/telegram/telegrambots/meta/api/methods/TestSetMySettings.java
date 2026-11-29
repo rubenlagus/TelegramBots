@@ -7,6 +7,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -130,6 +131,32 @@ class TestSetMySettings {
         assertTrue(json.get("has_topic_sidebar").booleanValue());
         assertTrue(json.get("can_communicate_with_bots").booleanValue());
         assertEquals("auto", json.get("callback_query_mode").stringValue());
+    }
+
+    @Test
+    void testBooleanSettingsAreMappedToTheirOwnJsonFields() throws Exception {
+        Map<String, SetMySettings> individualSettings = Map.ofEntries(
+                Map.entry("supports_inline_queries", SetMySettings.builder().supportsInlineQueries(true).build()),
+                Map.entry("needs_inline_query_location", SetMySettings.builder().needsInlineQueryLocation(true).build()),
+                Map.entry("can_join_groups", SetMySettings.builder().canJoinGroups(true).build()),
+                Map.entry("can_read_all_group_messages", SetMySettings.builder().canReadAllGroupMessages(true).build()),
+                Map.entry("can_connect_to_business", SetMySettings.builder().canConnectToBusiness(true).build()),
+                Map.entry("can_manage_bots", SetMySettings.builder().canManageBots(true).build()),
+                Map.entry("supports_guest_queries", SetMySettings.builder().supportsGuestQueries(true).build()),
+                Map.entry("supports_join_request_queries", SetMySettings.builder().supportsJoinRequestQueries(true).build()),
+                Map.entry("has_topics_enabled", SetMySettings.builder().hasTopicsEnabled(true).build()),
+                Map.entry("allows_users_to_create_topics", SetMySettings.builder().allowsUsersToCreateTopics(true).build()),
+                Map.entry("has_topic_sidebar", SetMySettings.builder().hasTopicSidebar(true).build()),
+                Map.entry("can_communicate_with_bots", SetMySettings.builder().canCommunicateWithBots(true).build()));
+
+        for (Map.Entry<String, SetMySettings> entry : individualSettings.entrySet()) {
+            JsonNode json = jsonMapper.readTree(jsonMapper.writeValueAsString(entry.getValue()));
+            assertEquals(2, json.size(), "Only method and the selected setting should be serialized");
+            for (String field : individualSettings.keySet()) {
+                assertEquals(field.equals(entry.getKey()), json.has(field), field + " should only be set by its own option");
+            }
+            assertTrue(json.get(entry.getKey()).booleanValue(), entry.getKey());
+        }
     }
 
     @Test

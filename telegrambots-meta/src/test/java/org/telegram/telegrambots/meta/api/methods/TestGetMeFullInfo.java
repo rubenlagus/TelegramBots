@@ -9,9 +9,11 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.lang.reflect.ParameterizedType;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -31,13 +33,17 @@ class TestGetMeFullInfo {
         assertEquals(GetMe.PATH, typedRequest.getMethod());
         assertEquals(User.class, GetMe.class.getMethod("deserializeResponse", String.class).getReturnType());
         assertEquals(User.class, ((ParameterizedType) GetMe.class.getGenericSuperclass()).getActualTypeArguments()[0]);
-        assertEquals(User.class, legacyResult.getClass());
+        BotFullInfo legacyBotInfo = assertInstanceOf(BotFullInfo.class, legacyResult);
         assertBotFields(typedResult);
         assertEquals(42L, legacyResult.getId());
         assertTrue(legacyResult.getIsBot());
         assertEquals("Bot", legacyResult.getFirstName());
         assertEquals("sample_bot", legacyResult.getUserName());
         assertTrue(legacyResult.getCanJoinGroups());
+        assertEquals(List.of("sample_bot", "sample"), legacyBotInfo.getActiveUsernames());
+        assertEquals("Search", legacyBotInfo.getInlineQueryPlaceholder());
+        assertTrue(legacyBotInfo.getNeedsInlineQueryLocation());
+        assertTrue(legacyBotInfo.getHasTopicSidebar());
     }
 
     @Test
