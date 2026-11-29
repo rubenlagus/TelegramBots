@@ -117,8 +117,8 @@ public class RichBlockExpandableBlockQuotation implements RichBlock {
          */
         @Deprecated(forRemoval = true)
         @JsonProperty(TEXT_FIELD)
-        public B text(@NonNull RichText text) {
-            if (!blocksExplicitlySet) {
+        public B text(RichText text) {
+            if (!blocksExplicitlySet && text != null) {
                 this.blocks = legacyTextAsBlocks(text);
             }
             return self();

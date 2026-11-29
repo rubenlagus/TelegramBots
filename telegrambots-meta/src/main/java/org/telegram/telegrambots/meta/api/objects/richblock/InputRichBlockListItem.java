@@ -13,6 +13,8 @@ import lombok.ToString;
 import lombok.experimental.SuperBuilder;
 import lombok.extern.jackson.Jacksonized;
 import org.telegram.telegrambots.meta.api.interfaces.BotApiObject;
+import org.telegram.telegrambots.meta.api.interfaces.Validable;
+import org.telegram.telegrambots.meta.exceptions.TelegramApiValidationException;
 
 import java.util.List;
 
@@ -31,7 +33,7 @@ import java.util.List;
 @Jacksonized
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public class InputRichBlockListItem implements BotApiObject {
+public class InputRichBlockListItem implements BotApiObject, Validable {
     private static final String BLOCKS_FIELD = "blocks";
     private static final String HAS_CHECKBOX_FIELD = "has_checkbox";
     private static final String IS_CHECKED_FIELD = "is_checked";
@@ -69,4 +71,9 @@ public class InputRichBlockListItem implements BotApiObject {
      */
     @JsonProperty(TYPE_FIELD)
     private String type;
+
+    @Override
+    public void validate() throws TelegramApiValidationException {
+        InputRichBlockValidation.validateBlocks(blocks, this);
+    }
 }

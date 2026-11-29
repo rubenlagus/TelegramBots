@@ -34,6 +34,19 @@ class TestBotApi105Objects {
     }
 
     @Test
+    void testWriteAccessAllowedInviterRoundTrips() throws Exception {
+        WriteAccessAllowed original = mapper.readValue("{\"from_request\":true,\"inviter\":{"
+                + "\"id\":4503599627370495,\"is_bot\":false,\"first_name\":\"Owner\"}}",
+                WriteAccessAllowed.class);
+
+        WriteAccessAllowed roundTrip = mapper.readValue(mapper.writeValueAsString(original), WriteAccessAllowed.class);
+
+        assertTrue(roundTrip.getFromRequest());
+        assertEquals(4503599627370495L, roundTrip.getInviter().getId());
+        assertEquals("Owner", roundTrip.getInviter().getFirstName());
+    }
+
+    @Test
     void testCallbackQueryCanContainAccessibleMessage() {
         Update update = deserializeCallbackUpdate("{\"id\":\"query\",\"from\":{\"id\":42,\"is_bot\":false,"
                 + "\"first_name\":\"User\"},\"message\":{\"message_id\":3,\"date\":1700000000,"

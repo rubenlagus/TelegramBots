@@ -139,7 +139,8 @@ public final class AbilityUtils {
       String chatType = widgetChatType(update.getWidgetQuery());
       return "group".equals(chatType);
     } else if (Flag.CALLBACK_QUERY.test(update)) {
-      return update.getCallbackQuery().getMessage().isGroupMessage();
+      return update.getCallbackQuery().getMessage() != null
+              && update.getCallbackQuery().getMessage().isGroupMessage();
     } else if (Flag.CHANNEL_POST.test(update)) {
       return update.getChannelPost().isGroupMessage();
     } else if (Flag.EDITED_CHANNEL_POST.test(update)) {
@@ -166,7 +167,8 @@ public final class AbilityUtils {
       String chatType = widgetChatType(update.getWidgetQuery());
       return "supergroup".equals(chatType);
     } else if (Flag.CALLBACK_QUERY.test(update)) {
-      return update.getCallbackQuery().getMessage().isSuperGroupMessage();
+      return update.getCallbackQuery().getMessage() != null
+              && update.getCallbackQuery().getMessage().isSuperGroupMessage();
     } else if (Flag.CHANNEL_POST.test(update)) {
       return update.getChannelPost().isSuperGroupMessage();
     } else if (Flag.EDITED_CHANNEL_POST.test(update)) {
@@ -195,7 +197,8 @@ public final class AbilityUtils {
     } else if (Flag.SHARED_WIDGET_QUERY.test(update)) {
       return null;
     } else if (Flag.CALLBACK_QUERY.test(update)) {
-      return update.getCallbackQuery().getMessage().getChatId();
+      return update.getCallbackQuery().getMessage() != null
+              ? update.getCallbackQuery().getMessage().getChatId() : null;
     } else if (Flag.INLINE_QUERY.test(update)) {
       return update.getInlineQuery().getFrom().getId();
     } else if (Flag.CHANNEL_POST.test(update)) {
@@ -257,6 +260,15 @@ public final class AbilityUtils {
    * forwarded shared-widget queries have no originating chat identity.
    */
   public static Serializable getReplyFlowKey(Update update) {
+    if (Flag.CALLBACK_QUERY.test(update)) {
+      Long chatId = getChatId(update);
+      if (chatId != null) {
+        return chatId;
+      }
+      String chatInstance = update.getCallbackQuery().getChatInstance();
+      return chatInstance == null || chatInstance.isEmpty()
+              ? null : "callback-chat-instance:" + chatInstance;
+    }
     if (Flag.WIDGET_QUERY.test(update)) {
       WidgetQuery query = update.getWidgetQuery();
       Chat chat = query.getChat();
@@ -307,7 +319,8 @@ public final class AbilityUtils {
     } else if (Flag.WIDGET_QUERY.test(update)) {
       return Boolean.TRUE.equals(isWidgetQueryFromUserChat(update));
     } else if (Flag.CALLBACK_QUERY.test(update)) {
-      return update.getCallbackQuery().getMessage().isUserMessage();
+      return update.getCallbackQuery().getMessage() != null
+              && update.getCallbackQuery().getMessage().isUserMessage();
     } else if (Flag.CHANNEL_POST.test(update)) {
       return update.getChannelPost().isUserMessage();
     } else if (Flag.EDITED_CHANNEL_POST.test(update)) {

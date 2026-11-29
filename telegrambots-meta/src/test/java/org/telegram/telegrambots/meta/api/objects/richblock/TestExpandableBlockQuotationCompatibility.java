@@ -8,6 +8,7 @@ import org.telegram.telegrambots.meta.exceptions.TelegramApiValidationException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -186,5 +187,85 @@ class TestExpandableBlockQuotationCompatibility {
                 .build();
 
         assertThrows(TelegramApiValidationException.class, quotation::validate);
+    }
+
+    @Test
+    void testInputExpandableQuotationValidatesDeeplyAndRejectsNullChildren() {
+        InputRichBlockButtons invalidButtons = InputRichBlockButtons.builder()
+                .buttons(List.of(RichMessageButton.builder()
+                        .text(new RichTextPlain("x"))
+                        .loginUrl(new LoginUrl(""))
+                        .build()))
+                .build();
+        InputRichBlockDetails details = InputRichBlockDetails.builder()
+                .summary(new RichTextPlain("Details"))
+                .blocks(List.of(invalidButtons))
+                .build();
+        InputRichBlockExpandableBlockQuotation nestedQuotation = InputRichBlockExpandableBlockQuotation.builder()
+                .blocks(List.of(details))
+                .build();
+        InputRichBlockExpandableBlockQuotation nullChildQuotation = InputRichBlockExpandableBlockQuotation.builder()
+                .blocks(Collections.singletonList(null))
+                .build();
+
+        assertThrows(TelegramApiValidationException.class, nestedQuotation::validate);
+        assertThrows(TelegramApiValidationException.class, nullChildQuotation::validate);
+    }
+
+    @Test
+    void testEveryInputBlockContainerValidatesNestedBlocks() {
+        InputRichBlockButtons invalidButtons = InputRichBlockButtons.builder()
+                .buttons(List.of(RichMessageButton.builder()
+                        .text(new RichTextPlain("x"))
+                        .loginUrl(new LoginUrl(""))
+                        .build()))
+                .build();
+        InputRichBlockBlockQuotation blockQuotation = InputRichBlockBlockQuotation.builder()
+                .blocks(List.of(invalidButtons))
+                .build();
+        InputRichBlockCollage collage = InputRichBlockCollage.builder()
+                .blocks(List.of(invalidButtons))
+                .build();
+        InputRichBlockSlideshow slideshow = InputRichBlockSlideshow.builder()
+                .blocks(List.of(invalidButtons))
+                .build();
+        InputRichBlockListItem item = InputRichBlockListItem.builder()
+                .blocks(List.of(invalidButtons))
+                .build();
+        InputRichBlockList list = InputRichBlockList.builder()
+                .items(List.of(item))
+                .build();
+
+        assertThrows(TelegramApiValidationException.class, blockQuotation::validate);
+        assertThrows(TelegramApiValidationException.class, collage::validate);
+        assertThrows(TelegramApiValidationException.class, slideshow::validate);
+        assertThrows(TelegramApiValidationException.class, item::validate);
+        assertThrows(TelegramApiValidationException.class, list::validate);
+    }
+
+    @Test
+    void testInputExpandableQuotationRejectsUnknownNestedBlock() throws Exception {
+        InputRichBlockExpandableBlockQuotation quotation = assertInstanceOf(InputRichBlockExpandableBlockQuotation.class,
+                mapper.readValue("{\"type\":\"expandable_blockquote\",\"blocks\":[{\"type\":\"unknown\"}]}",
+                        InputRichBlock.class));
+
+        assertThrows(TelegramApiValidationException.class, quotation::validate);
+    }
+
+    @Test
+    void testExplicitBlocksTakePrecedenceOverNullLegacyTextInJson() throws Exception {
+        String block = "{\"type\":\"paragraph\",\"text\":\"Blocks\"}";
+        String blocksThenText = "{\"type\":\"expandable_blockquote\",\"blocks\":[" + block + "],\"text\":null}";
+        String textThenBlocks = "{\"type\":\"expandable_blockquote\",\"text\":null,\"blocks\":[" + block + "]}";
+
+        RichBlock richBlocksThenText = mapper.readValue(blocksThenText, RichBlock.class);
+        RichBlock richTextThenBlocks = mapper.readValue(textThenBlocks, RichBlock.class);
+        InputRichBlock inputBlocksThenText = mapper.readValue(blocksThenText, InputRichBlock.class);
+        InputRichBlock inputTextThenBlocks = mapper.readValue(textThenBlocks, InputRichBlock.class);
+
+        assertEquals(1, ((RichBlockExpandableBlockQuotation) richBlocksThenText).getBlocks().size());
+        assertEquals(1, ((RichBlockExpandableBlockQuotation) richTextThenBlocks).getBlocks().size());
+        assertEquals(1, ((InputRichBlockExpandableBlockQuotation) inputBlocksThenText).getBlocks().size());
+        assertEquals(1, ((InputRichBlockExpandableBlockQuotation) inputTextThenBlocks).getBlocks().size());
     }
 }

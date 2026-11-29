@@ -14,6 +14,7 @@ import org.telegram.telegrambots.abilitybots.api.objects.ReplyFlow;
 import org.telegram.telegrambots.abilitybots.api.sender.SilentSender;
 import org.telegram.telegrambots.abilitybots.api.db.MapDBContext;
 import org.telegram.telegrambots.abilitybots.api.util.AbilityUtils;
+import org.telegram.telegrambots.meta.api.objects.CallbackQuery;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.api.objects.User;
 import org.telegram.telegrambots.meta.api.objects.polls.Poll;
@@ -146,6 +147,41 @@ public class TestReplyFlow {
     assertFalse(states.containsKey(secondKey));
   }
 
+  @Test
+  void inlineCallbackFlowsTransitionAndRemainIsolatedByChatInstance() {
+    AtomicInteger starts = new AtomicInteger();
+    AtomicInteger completions = new AtomicInteger();
+    Reply completion = Reply.of((unused, update) -> completions.incrementAndGet(),
+        update -> Flag.CALLBACK_QUERY.test(update) && "continue".equals(update.getCallbackQuery().getData()));
+    ReplyFlow flow = ReplyFlow.builder(db, 102)
+        .action((unused, update) -> starts.incrementAndGet())
+        .onlyIf(Flag.CALLBACK_QUERY::test)
+        .next(completion)
+        .build();
+    Update first = inlineCallbackQuery("callback-instance-1", "start");
+    Update second = inlineCallbackQuery("callback-instance-2", "start");
+    Serializable firstKey = AbilityUtils.getReplyFlowKey(first);
+    Serializable secondKey = AbilityUtils.getReplyFlowKey(second);
+
+    assertEquals("callback-chat-instance:callback-instance-1", firstKey);
+    assertFalse(firstKey.equals(secondKey));
+    assertFalse(firstKey.equals(AbilityUtils.getReplyFlowKey(inlineWidgetQuery("callback-instance-1", "start"))));
+    flow.actOn(bot, first);
+    flow.actOn(bot, second);
+    Map<Serializable, Integer> states = db.getMap(ReplyFlow.ReplyFlowBuilder.STATES);
+    assertEquals(2, starts.get());
+    assertEquals(102, states.get(firstKey));
+    assertEquals(102, states.get(secondKey));
+
+    Reply statefulCompletion = flow.nextReplies().iterator().next();
+    Update continueFirst = inlineCallbackQuery("callback-instance-1", "continue");
+    assertTrue(statefulCompletion.isOkFor(continueFirst));
+    statefulCompletion.actOn(bot, continueFirst);
+    assertEquals(1, completions.get());
+    assertFalse(states.containsKey(firstKey));
+    assertEquals(102, states.get(secondKey));
+  }
+
   private Update inlineWidgetQuery(String chatInstance, String data) {
     Update update = new Update();
     update.setWidgetQuery(WidgetQuery.builder()
@@ -155,6 +191,18 @@ public class TestReplyFlow {
         .type(WidgetQueryTypeData.builder().build())
         .data(data)
         .build());
+    return update;
+  }
+
+  private Update inlineCallbackQuery(String chatInstance, String data) {
+    CallbackQuery query = new CallbackQuery();
+    query.setId("query");
+    query.setFrom(User.builder().id(1L).firstName("A").isBot(false).build());
+    query.setInlineMessageId("inline-message");
+    query.setChatInstance(chatInstance);
+    query.setData(data);
+    Update update = new Update();
+    update.setCallbackQuery(query);
     return update;
   }
 
