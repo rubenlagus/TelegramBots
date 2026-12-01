@@ -4,15 +4,20 @@ import org.junit.jupiter.api.Test;
 import org.telegram.telegrambots.meta.api.objects.LoginUrl;
 import org.telegram.telegrambots.meta.api.objects.MessageEntity;
 import org.telegram.telegrambots.meta.api.objects.media.InputMediaDocument;
+import org.telegram.telegrambots.meta.api.objects.media.InputMedia;
 import org.telegram.telegrambots.meta.api.objects.media.InputMediaPhoto;
+import org.telegram.telegrambots.meta.api.objects.media.InputMediaVideo;
 import org.telegram.telegrambots.meta.api.objects.richtext.RichTextPlain;
 import org.telegram.telegrambots.meta.api.objects.richtext.RichMessageButton;
+import org.telegram.telegrambots.meta.compatibility.LegacyQuotationConstructorCalls;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiValidationException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.io.ObjectStreamClass;
 import java.util.Base64;
 import java.util.Collections;
@@ -348,6 +353,47 @@ class TestExpandableBlockQuotationCompatibility {
                 ObjectStreamClass.lookup(InputRichBlockVideo.class).getSerialVersionUID());
         assertEquals(7999685568307486990L,
                 ObjectStreamClass.lookup(InputRichBlockVoiceNote.class).getSerialVersionUID());
+        assertEquals(-5296417343662797815L, ObjectStreamClass.lookup(InputMedia.class).getSerialVersionUID());
+        assertEquals(1186805954231285353L, ObjectStreamClass.lookup(InputMediaVideo.class).getSerialVersionUID());
+    }
+
+    @Test
+    void testSerializedQuotationContainingMediaRoundTripsWithPinnedMediaIds() throws Exception {
+        InputRichBlockPhoto photo = InputRichBlockPhoto.builder()
+                .photo(new InputMediaPhoto("existing-photo"))
+                .build();
+        InputRichBlockExpandableBlockQuotation quotation = InputRichBlockExpandableBlockQuotation.builder()
+                .blocks(List.of(photo))
+                .build();
+        byte[] serialized = serialize(quotation);
+
+        InputRichBlockExpandableBlockQuotation roundTrip = deserialize(serialized);
+        InputRichBlockPhoto roundTripPhoto = assertInstanceOf(InputRichBlockPhoto.class, roundTrip.getBlocks().get(0));
+        assertEquals("existing-photo", roundTripPhoto.getPhoto().getMedia());
+    }
+
+    @Test
+    void testSingleParagraphQuotationRemainsReadableAfterJavaSerialization() throws Exception {
+        InputRichBlockExpandableBlockQuotation input = InputRichBlockExpandableBlockQuotation.builder()
+                .blocks(List.of(InputRichBlockParagraph.builder().text(new RichTextPlain("Compatible text")).build()))
+                .build();
+        RichBlockExpandableBlockQuotation rich = RichBlockExpandableBlockQuotation.builder()
+                .blocks(List.of(RichBlockParagraph.builder().text(new RichTextPlain("Compatible text")).build()))
+                .build();
+
+        InputRichBlockExpandableBlockQuotation inputRoundTrip = deserialize(serialize(input));
+        RichBlockExpandableBlockQuotation richRoundTrip = deserialize(serialize(rich));
+
+        assertEquals("Compatible text", ((RichTextPlain) inputRoundTrip.getText()).getText());
+        assertEquals("Compatible text", ((RichTextPlain) richRoundTrip.getText()).getText());
+    }
+
+    @Test
+    void legacyNullConstructorCallsRemainSourceCompatible() {
+        assertThrows(NullPointerException.class, LegacyQuotationConstructorCalls::constructLegacyInputNull);
+        assertThrows(NullPointerException.class, LegacyQuotationConstructorCalls::constructLegacyInputNulls);
+        assertThrows(NullPointerException.class, LegacyQuotationConstructorCalls::constructLegacyRichNull);
+        assertThrows(NullPointerException.class, LegacyQuotationConstructorCalls::constructLegacyRichNulls);
     }
 
     @Test
@@ -365,6 +411,22 @@ class TestExpandableBlockQuotationCompatibility {
     private <T> T deserialize(String fixture) throws Exception {
         try (ObjectInputStream input = new ObjectInputStream(
                 new ByteArrayInputStream(Base64.getDecoder().decode(fixture)))) {
+            return (T) input.readObject();
+        }
+    }
+
+    private byte[] serialize(Object object) throws Exception {
+        try (ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+             ObjectOutputStream output = new ObjectOutputStream(bytes)) {
+            output.writeObject(object);
+            output.flush();
+            return bytes.toByteArray();
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> T deserialize(byte[] serialized) throws Exception {
+        try (ObjectInputStream input = new ObjectInputStream(new ByteArrayInputStream(serialized))) {
             return (T) input.readObject();
         }
     }

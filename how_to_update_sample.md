@@ -1,7 +1,7 @@
 ## To version 10.5.0
 1. `GetMe` and the bot-only setting accessors/builders on `User` remain available for compatibility but are deprecated for removal. Use `GetMeFullInfo` to receive a typed `BotFullInfo`; `BotFullInfo` extends `User` and exposes the 10.5 fields, including active usernames, inline-query settings, and topic-sidebar state.
 2. Use `SetMySettings` to change bot settings. Leave a setting `null` to keep it unchanged; `false`, an empty inline-query placeholder, and an inline-feedback denominator of `0` are meaningful values. The supported feedback denominators are `0`, `1`, `10`, `100`, and `1000`; callback-query modes are `default`, `auto`, and `inline`.
-3. Expandable quotation models now use `blocks` containing `RichBlock` or `InputRichBlock` values. Existing text constructors, accessors, and builder methods are deprecated adapters that wrap text in a paragraph; outbound JSON uses `blocks` only. The legacy `getText` accessor returns a value only for a single paragraph and returns `null` for other block layouts.
+3. Expandable quotation models now use `blocks` containing `RichBlock` or `InputRichBlock` values. Existing text constructors, accessors, and builder methods are deprecated adapters that wrap text in a paragraph; outbound JSON uses `blocks` only. The legacy `getText` accessor and Java serialization `text` field can represent a single paragraph only; arbitrary block layouts cannot be preserved by a 10.4 reader.
 4. `WriteAccessAllowed` may include an `inviter` when a user was invited to the bot's private chat by its owner. Callback queries from messages sent by the bot may use `message` or `inline_message_id` according to `callback_query_mode`; `message` may be an `InaccessibleMessage`.
 
 ## To version 10.4.0

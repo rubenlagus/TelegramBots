@@ -21,6 +21,8 @@ import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.SwitchIn
 import org.telegram.telegrambots.meta.api.objects.webapp.WebAppInfo;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiValidationException;
 
+import java.util.List;
+
 /**
  * @author Ruben Bermudez
  * @version 10.3
@@ -146,6 +148,25 @@ public class RichMessageButton implements Validable, BotApiObject {
 
     @Override
     public void validate() throws TelegramApiValidationException {
+        int actionCount = 0;
+        actionCount += url == null ? 0 : 1;
+        actionCount += callbackData == null ? 0 : 1;
+        actionCount += webApp == null ? 0 : 1;
+        actionCount += loginUrl == null ? 0 : 1;
+        actionCount += switchInlineQuery == null ? 0 : 1;
+        actionCount += switchInlineQueryCurrentChat == null ? 0 : 1;
+        actionCount += switchInlineQueryChosenChat == null ? 0 : 1;
+        actionCount += copyText == null ? 0 : 1;
+        actionCount += disabled == null ? 0 : 1;
+        if (actionCount != 1) {
+            throw new TelegramApiValidationException("Exactly one button action must be provided", this);
+        }
+        if (style != null && !List.of("danger", "success", "primary", "link").contains(style)) {
+            throw new TelegramApiValidationException("Button style must be one of danger, success, primary or link", this);
+        }
+        if ("link".equals(style) && callbackData == null) {
+            throw new TelegramApiValidationException("Link style is only allowed for callback buttons", this);
+        }
         if (loginUrl != null) {
             loginUrl.validate();
         }

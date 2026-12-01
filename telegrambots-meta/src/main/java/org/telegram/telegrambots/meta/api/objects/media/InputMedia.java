@@ -61,6 +61,7 @@ import java.util.List;
         @JsonSubTypes.Type(value = InputMediaVoiceNote.class, name = "voice_note")
 })
 public abstract class InputMedia implements Validable, BotApiObject, InputPollMedia, InputPollOptionMedia {
+    private static final long serialVersionUID = -5296417343662797815L;
     public static final String TYPE_FIELD = "type";
     public static final String MEDIA_FIELD = "media";
     public static final String CAPTION_FIELD = "caption";

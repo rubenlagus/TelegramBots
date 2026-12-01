@@ -597,6 +597,25 @@ public class TestAbilityBot {
   }
 
   @Test
+  void rejectedInlineCallbackPrivacyAndInputAreAcknowledged() throws Exception {
+    JsonMapper mapper = new JsonMapper();
+    Update privacyUpdate = mapper.readValue("{\"update_id\":9,\"callback_query\":{\"id\":\"privacy-query\","
+        + "\"from\":{\"id\":123,\"first_name\":\"A\",\"is_bot\":false},"
+        + "\"inline_message_id\":\"inline-id\",\"chat_instance\":\"instance\",\"data\":\"x\"}}", Update.class);
+    Update inputUpdate = mapper.readValue("{\"update_id\":10,\"callback_query\":{\"id\":\"input-query\","
+        + "\"from\":{\"id\":123,\"first_name\":\"A\",\"is_bot\":false},"
+        + "\"inline_message_id\":\"inline-id\",\"chat_instance\":\"instance\",\"data\":\"x\"}}", Update.class);
+
+    assertFalse(bot.checkPrivacy(Trio.of(privacyUpdate, DefaultBot.getDefaultBuilder().privacy(ADMIN).build(), TEXT)));
+    assertFalse(bot.checkInput(Trio.of(inputUpdate, DefaultBot.getDefaultBuilder().input(1).build(), EMPTY_ARRAY)));
+
+    ArgumentCaptor<AnswerCallbackQuery> answers = ArgumentCaptor.forClass(AnswerCallbackQuery.class);
+    verify(telegramClient, times(2)).execute(answers.capture());
+    assertEquals(Set.of("privacy-query", "input-query"), answers.getAllValues().stream()
+        .map(AnswerCallbackQuery::getCallbackQueryId).collect(java.util.stream.Collectors.toSet()));
+  }
+
+  @Test
   void widgetQueriesWithoutChatAreHandledSafelyByPrivacyChecks() throws Exception {
     JsonMapper mapper = new JsonMapper();
     String query = "\"id\":\"q\",\"from\":{\"id\":123,\"first_name\":\"A\",\"is_bot\":false},"

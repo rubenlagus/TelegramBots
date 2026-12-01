@@ -5,13 +5,16 @@ import org.junit.jupiter.api.Test;
 import org.telegram.telegrambots.meta.api.methods.AnswerInlineQuery;
 import org.telegram.telegrambots.meta.api.objects.inlinequery.result.InlineQueryResultArticle;
 import org.telegram.telegrambots.meta.api.objects.media.InputMediaDocument;
+import org.telegram.telegrambots.meta.api.objects.media.InputMediaPhoto;
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockDocument;
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockExpandableBlockQuotation;
+import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockPhoto;
 import org.telegram.telegrambots.meta.api.objects.richtext.InputRichMessage;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiValidationException;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
+import java.io.File;
 import java.util.Collections;
 import java.util.List;
 
@@ -67,6 +70,42 @@ public class TestInputRichMessageContent {
 
         assertThrows(TelegramApiValidationException.class, content::validate);
         assertThrows(TelegramApiValidationException.class, answer::validate);
+    }
+
+    @Test
+    public void testInlineRichMessageRejectsNestedFileUploads() {
+        InputRichMessage richMessage = InputRichMessage.builder()
+                .blocks(List.of(InputRichBlockExpandableBlockQuotation.builder()
+                        .blocks(List.of(InputRichBlockPhoto.builder()
+                                .photo(new InputMediaPhoto(new File("photo.jpg"), "photo"))
+                                .build()))
+                        .build()))
+                .build();
+        InputRichMessageContent content = InputRichMessageContent.builder().richMessage(richMessage).build();
+        InlineQueryResultArticle article = InlineQueryResultArticle.builder()
+                .id("result")
+                .title("Result")
+                .inputMessageContent(content)
+                .build();
+        AnswerInlineQuery answer = AnswerInlineQuery.builder()
+                .inlineQueryId("query")
+                .results(List.of(article))
+                .build();
+
+        assertThrows(TelegramApiValidationException.class, content::validate);
+        assertThrows(TelegramApiValidationException.class, answer::validate);
+
+        InputRichMessage attachReference = InputRichMessage.builder()
+                .blocks(List.of(InputRichBlockExpandableBlockQuotation.builder()
+                        .blocks(List.of(InputRichBlockPhoto.builder()
+                                .photo(new InputMediaPhoto("attach://photo"))
+                                .build()))
+                        .build()))
+                .build();
+        InputRichMessageContent attachContent = InputRichMessageContent.builder()
+                .richMessage(attachReference)
+                .build();
+        assertThrows(TelegramApiValidationException.class, attachContent::validate);
     }
 
     @Test

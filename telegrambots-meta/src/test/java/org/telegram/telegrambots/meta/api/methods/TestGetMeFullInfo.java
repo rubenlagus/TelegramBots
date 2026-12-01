@@ -45,6 +45,20 @@ class TestGetMeFullInfo {
     }
 
     @Test
+    void legacyGetMeContinuesCallingOverridableTwoArgumentDeserializer() throws Exception {
+        User sentinel = new User(7L, "Override", true);
+        GetMe request = new GetMe() {
+            @Override
+            public User deserializeResponse(String answer, Class<User> returnClass) {
+                assertEquals(User.class, returnClass);
+                return sentinel;
+            }
+        };
+
+        assertEquals(sentinel, request.deserializeResponse("not json"));
+    }
+
+    @Test
     void testLegacyGetMeRetainsUserEqualityAndBotFullInfoHasStableSerialVersionUid() throws Exception {
         User legacyResult = new GetMe().deserializeResponse(
                 "{\"ok\":true,\"result\":{\"id\":42,\"is_bot\":true,\"first_name\":\"Bot\"}}");
