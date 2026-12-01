@@ -6,7 +6,6 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NonNull;
-import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
 import lombok.experimental.SuperBuilder;
@@ -15,6 +14,7 @@ import org.telegram.telegrambots.meta.api.objects.richtext.RichText;
 
 import java.io.IOException;
 import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.util.List;
 import java.util.Objects;
 
@@ -28,7 +28,6 @@ import java.util.Objects;
 @Getter
 @Setter
 @ToString
-@RequiredArgsConstructor
 @SuperBuilder
 @Jacksonized
 @JsonIgnoreProperties(value = "text", allowSetters = true, ignoreUnknown = true)
@@ -59,7 +58,8 @@ public class RichBlockExpandableBlockQuotation implements RichBlock {
     @ToString.Exclude
     private RichText text;
 
-    public RichBlockExpandableBlockQuotation(List<RichBlock> blocks, RichText credit) {
+    public RichBlockExpandableBlockQuotation(List<RichBlock> blocks, RichText credit,
+                                             Object... compatibilityMarker) {
         this.blocks = Objects.requireNonNull(blocks, "blocks cannot be null");
         this.credit = credit;
     }
@@ -119,6 +119,15 @@ public class RichBlockExpandableBlockQuotation implements RichBlock {
             blocks = legacyTextAsBlocks(text);
         }
         text = null;
+    }
+
+    private void writeObject(ObjectOutputStream output) throws IOException {
+        ObjectOutputStream.PutField fields = output.putFields();
+        fields.put("type", type);
+        fields.put("blocks", blocks);
+        fields.put("text", getText());
+        fields.put("credit", credit);
+        output.writeFields();
     }
 
     public static abstract class RichBlockExpandableBlockQuotationBuilder<C extends RichBlockExpandableBlockQuotation,

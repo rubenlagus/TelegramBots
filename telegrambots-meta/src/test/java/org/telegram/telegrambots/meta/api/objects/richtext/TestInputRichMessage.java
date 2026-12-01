@@ -4,12 +4,18 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.Test;
 import org.telegram.telegrambots.meta.api.methods.send.SendRichMessage;
+import org.telegram.telegrambots.meta.api.objects.inlinequery.inputmessagecontent.InputRichMessageContent;
 import org.telegram.telegrambots.meta.api.objects.media.InputMediaPhoto;
+import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockButtons;
+import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockExpandableBlockQuotation;
+import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockPhoto;
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockParagraph;
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockTable;
 import org.telegram.telegrambots.meta.api.objects.richblock.RichBlockTableCell;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiValidationException;
 
+import java.io.File;
+import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -151,6 +157,51 @@ public class TestInputRichMessage {
 
         TelegramApiValidationException ex = assertThrows(TelegramApiValidationException.class, message::validate);
         assertEquals("Only one of html, markdown or blocks parameter can be provided", ex.getMessage());
+    }
+
+    @Test
+    public void testValidateRejectsInvalidMessageMediaEntries() {
+        InputRichMessage nullMedia = InputRichMessage.builder().html("text")
+                .media(Collections.singletonList(null)).build();
+        InputRichMessage invalidMedia = InputRichMessage.builder().html("text")
+                .media(List.of(new InputRichMessageMedia("bad id", new InputMediaPhoto("")))).build();
+
+        assertThrows(TelegramApiValidationException.class, nullMedia::validate);
+        assertThrows(TelegramApiValidationException.class, invalidMedia::validate);
+    }
+
+    @Test
+    public void testValidateInlineRichMessageRejectsFileUploadsInNestedBlocks() {
+        InputRichMessage message = InputRichMessage.builder()
+                .blocks(List.of(InputRichBlockExpandableBlockQuotation.builder()
+                        .blocks(List.of(InputRichBlockPhoto.builder()
+                                .photo(new InputMediaPhoto(new File("photo.jpg"), "photo"))
+                                .build()))
+                        .build()))
+                .build();
+
+        InputRichMessageContent content = InputRichMessageContent.builder().richMessage(message).build();
+        assertThrows(TelegramApiValidationException.class, content::validate);
+    }
+
+    @Test
+    public void testValidateRejectsButtonsWithoutExactlyOneActionAndInvalidAlignment() {
+        InputRichBlockButtons noAction = InputRichBlockButtons.builder()
+                .buttons(List.of(RichMessageButton.builder().text(new RichTextPlain("Button")).build()))
+                .build();
+        InputRichBlockButtons multipleActions = InputRichBlockButtons.builder()
+                .buttons(List.of(RichMessageButton.builder().text(new RichTextPlain("Button"))
+                        .url("https://example.com").callbackData("callback").build()))
+                .build();
+        InputRichBlockButtons badAlignment = InputRichBlockButtons.builder()
+                .buttons(List.of(RichMessageButton.builder().text(new RichTextPlain("Button"))
+                        .callbackData("callback").build()))
+                .align("middle")
+                .build();
+
+        assertThrows(TelegramApiValidationException.class, noAction::validate);
+        assertThrows(TelegramApiValidationException.class, multipleActions::validate);
+        assertThrows(TelegramApiValidationException.class, badAlignment::validate);
     }
 
     @Test

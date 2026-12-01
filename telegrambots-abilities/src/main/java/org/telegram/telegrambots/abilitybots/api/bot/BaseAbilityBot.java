@@ -537,6 +537,9 @@ public abstract class BaseAbilityBot implements AbilityExtension, LongPollingSin
         if (answerWidgetQuery(update)) {
             return;
         }
+        if (answerCallbackQuery(update)) {
+            return;
+        }
         Long chatId = getChatId(update);
         if (chatId == null) {
             return;
@@ -584,11 +587,7 @@ public abstract class BaseAbilityBot implements AbilityExtension, LongPollingSin
      * @param ability ability that was attempted to be executed
      */
     protected void onLocalityViolation(Update update, Ability ability) {
-        if (Flag.CALLBACK_QUERY.test(update) && getChatId(update) == null) {
-            String callbackQueryId = update.getCallbackQuery().getId();
-            if (callbackQueryId != null) {
-                silent.execute(AnswerCallbackQuery.builder().callbackQueryId(callbackQueryId).build());
-            }
+        if (answerCallbackQuery(update)) {
             return;
         }
         if (answerWidgetQuery(update)) {
@@ -635,6 +634,9 @@ public abstract class BaseAbilityBot implements AbilityExtension, LongPollingSin
      * @param ability ability that was attempted to be executed
      */
     protected void onPrivacyViolation(Update update, Ability ability) {
+        if (answerCallbackQuery(update)) {
+            return;
+        }
         if (answerWidgetQuery(update)) {
             return;
         }
@@ -656,6 +658,17 @@ public abstract class BaseAbilityBot implements AbilityExtension, LongPollingSin
         }
         if (Flag.SHARED_WIDGET_QUERY.test(update)) {
             silent.execute(AnswerWidgetQuery.builder().widgetQueryId(update.getSharedWidgetQuery().getId()).build());
+            return true;
+        }
+        return false;
+    }
+
+    private boolean answerCallbackQuery(Update update) {
+        if (Flag.CALLBACK_QUERY.test(update) && getChatId(update) == null) {
+            String callbackQueryId = update.getCallbackQuery().getId();
+            if (callbackQueryId != null) {
+                silent.execute(AnswerCallbackQuery.builder().callbackQueryId(callbackQueryId).build());
+            }
             return true;
         }
         return false;
@@ -746,6 +759,18 @@ public abstract class BaseAbilityBot implements AbilityExtension, LongPollingSin
     }
 
     boolean filterReply(Update update) {
+        if (Flag.CALLBACK_QUERY.test(update)) {
+            List<Reply> matchingReplies = replies.stream()
+                    .filter(reply -> runSilently(() -> reply.isOkFor(update), reply.name()))
+                    .toList();
+            return matchingReplies.stream()
+                    .map(reply -> runSilently(() -> {
+                        reply.actOn(this, update);
+                        updateReplyStats(reply);
+                        return false;
+                    }, reply.name()))
+                    .reduce(true, Boolean::logicalAnd);
+        }
         return replies.stream()
                 .filter(reply -> runSilently(() -> reply.isOkFor(update), reply.name()))
                 .map(reply -> runSilently(() -> {

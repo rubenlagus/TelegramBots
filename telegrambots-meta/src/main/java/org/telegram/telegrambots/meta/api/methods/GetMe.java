@@ -34,6 +34,6 @@ public class GetMe extends BotApiMethod<User> {
 
     @Override
     public User deserializeResponse(String answer) throws TelegramApiRequestException {
-        return deserializeResponseSerializable(answer, User.class);
+        return deserializeResponse(answer, User.class);
     }
 }

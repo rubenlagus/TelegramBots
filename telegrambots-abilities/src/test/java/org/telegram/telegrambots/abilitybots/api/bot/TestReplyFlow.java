@@ -277,12 +277,77 @@ public class TestReplyFlow {
     Reply statefulCompletion = inlineFlow.nextReplies().iterator().next();
     Update continueInlineFlow = accessibleCallbackQuery(2002L, "collision-instance", "continue");
 
-    assertTrue(statefulCompletion.isOkFor(continueInlineFlow));
-    statefulCompletion.actOn(bot, continueInlineFlow);
+    assertFalse(statefulCompletion.isOkFor(continueInlineFlow));
+    Update inlineOnlyContinue = inlineCallbackQuery("collision-instance", "continue");
+    assertTrue(statefulCompletion.isOkFor(inlineOnlyContinue));
+    statefulCompletion.actOn(bot, inlineOnlyContinue);
 
     assertEquals(1, completions.get());
     assertEquals(201, states.get(2002L));
     assertFalse(states.containsKey(inlineKey));
+  }
+
+  @Test
+  void accessibleCallbackPrefersChatFlowWithoutConsumingInlineFlow() {
+    Update message = new Update();
+    message.setMessage(Message.builder().chat(Chat.builder().id(2002L).type("private").build()).text("start").build());
+    Update inlineStart = inlineCallbackQuery("collision-instance", "start");
+
+    assertFalse(bot.filterReply(message));
+    assertFalse(bot.filterReply(inlineStart));
+
+    Update accessibleContinue = accessibleCallbackQuery(2002L, "collision-instance", "continue");
+    assertFalse(bot.filterReply(accessibleContinue));
+
+    Map<Serializable, Integer> states = db.getMap(ReplyFlow.ReplyFlowBuilder.STATES);
+    assertEquals(1, bot.chatFlowCompletions.get());
+    assertEquals(0, bot.inlineFlowCompletions.get());
+    assertFalse(states.containsKey(2002L));
+    assertEquals(202, states.get("callback-chat-instance:collision-instance"));
+  }
+
+  @Test
+  void mismatchingAccessibleCallbackAssociatesMessageFlowForLaterInlineCallback() {
+    ReplyFlow flow = ReplyFlow.builder(db, 107)
+        .action((unused, update) -> {})
+        .onlyIf(Flag.MESSAGE::test)
+        .next(Reply.of((unused, update) -> {}, update -> Flag.CALLBACK_QUERY.test(update)
+            && "continue".equals(update.getCallbackQuery().getData())))
+        .build();
+    Update message = new Update();
+    message.setMessage(Message.builder().chat(Chat.builder().id(3001L).type("private").build()).build());
+    flow.actOn(bot, message);
+
+    Reply completion = flow.nextReplies().iterator().next();
+    assertFalse(completion.isOkFor(accessibleCallbackQuery(3001L, "association-instance", "other")));
+    assertTrue(completion.isOkFor(inlineCallbackQuery("association-instance", "continue")));
+  }
+
+  @Test
+  void parentResolverAssociationIsUsedByNestedFlowTransition() {
+    ReplyFlow child = ReplyFlow.builder(db, 109)
+        .action((unused, update) -> {})
+        .onlyIf(Flag.CALLBACK_QUERY::test)
+        .next(Reply.of((unused, update) -> {}, update -> true))
+        .build();
+    ReplyFlow parent = ReplyFlow.builder(db, 108)
+        .action((unused, update) -> {})
+        .onlyIf(Flag.MESSAGE::test)
+        .callbackQueryChatIdResolver(update -> 3002L)
+        .next(child)
+        .build();
+    Update message = new Update();
+    message.setMessage(Message.builder().chat(Chat.builder().id(3002L).type("private").build()).build());
+    parent.actOn(bot, message);
+
+    Reply nested = parent.nextReplies().iterator().next();
+    Update callback = inlineCallbackQuery("nested-instance", "continue");
+    assertTrue(nested.isOkFor(callback));
+    nested.actOn(bot, callback);
+
+    assertEquals(109, db.<Serializable, Integer>getMap(ReplyFlow.ReplyFlowBuilder.STATES).get(3002L));
+    assertFalse(db.<Serializable, Integer>getMap(ReplyFlow.ReplyFlowBuilder.STATES)
+        .containsKey("callback-chat-instance:nested-instance"));
   }
 
   @Test
@@ -556,6 +621,8 @@ public class TestReplyFlow {
   }
 
   public static class ReplyFlowBot extends AbilityBot {
+    private final AtomicInteger chatFlowCompletions = new AtomicInteger();
+    private final AtomicInteger inlineFlowCompletions = new AtomicInteger();
 
     private ReplyFlowBot(TelegramClient telegramClient, String botUsername, DBContext db) {
       super(telegramClient, botUsername, db);
@@ -608,6 +675,24 @@ public class TestReplyFlow {
               )
               .next(nextStep)
               .build();
+    }
+
+    public ReplyFlow chatCallbackFlow() {
+      return ReplyFlow.builder(db, 201)
+          .action((unused, update) -> {})
+          .onlyIf(update -> Flag.MESSAGE.test(update) && "start".equals(update.getMessage().getText()))
+          .next(Reply.of((unused, update) -> chatFlowCompletions.incrementAndGet(),
+              update -> Flag.CALLBACK_QUERY.test(update) && "continue".equals(update.getCallbackQuery().getData())))
+          .build();
+    }
+
+    public ReplyFlow inlineCallbackFlow() {
+      return ReplyFlow.builder(db, 202)
+          .action((unused, update) -> {})
+          .onlyIf(update -> Flag.CALLBACK_QUERY.test(update) && "start".equals(update.getCallbackQuery().getData()))
+          .next(Reply.of((unused, update) -> inlineFlowCompletions.incrementAndGet(),
+              update -> Flag.CALLBACK_QUERY.test(update) && "continue".equals(update.getCallbackQuery().getData())))
+          .build();
     }
 
     public ReplyFlow sharedWidgetFlow() {

@@ -320,8 +320,10 @@ public final class AbilityUtils {
 
     Long chatId = getChatId(update);
     boolean accessibleCallback = chatId != null;
+    boolean trustedCallbackCorrelation = false;
     if (chatId == null && callbackQueryChatIdResolver != null) {
       chatId = callbackQueryChatIdResolver.apply(update);
+      trustedCallbackCorrelation = chatId != null;
     }
     if (chatId == null) {
       chatId = chatIdsByInstance.get(instanceKey);
@@ -332,10 +334,16 @@ public final class AbilityUtils {
 
     Integer inlineState = flowStates.get(instanceKey);
     Integer chatState = flowStates.get(chatId);
+    if ((trustedCallbackCorrelation || (accessibleCallback && (inlineState != null || chatState != null)))) {
+      chatIdsByInstance.put(instanceKey, chatId);
+    }
     if (expectedStateId == null && getChatId(update) == null && inlineState != null) {
       return instanceKey;
     }
     if (expectedStateId != null) {
+      if (accessibleCallback && chatState != null) {
+        return chatId;
+      }
       if (Objects.equals(inlineState, expectedStateId) && !Objects.equals(chatState, expectedStateId)) {
         return instanceKey;
       }
@@ -350,9 +358,6 @@ public final class AbilityUtils {
       chatState = inlineState;
     }
 
-    if (accessibleCallback && (inlineState != null || chatState != null)) {
-      chatIdsByInstance.put(instanceKey, chatId);
-    }
     return chatId;
   }
 

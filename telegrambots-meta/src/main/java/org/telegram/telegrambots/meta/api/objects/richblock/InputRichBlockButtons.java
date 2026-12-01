@@ -67,6 +67,9 @@ public class InputRichBlockButtons implements InputRichBlock {
         if (buttons.isEmpty() || buttons.size() > 8) {
             throw new TelegramApiValidationException("Number of buttons must be between 1 and 8", this);
         }
+        if (align != null && !List.of("left", "center", "right").contains(align)) {
+            throw new TelegramApiValidationException("Button alignment must be left, center or right", this);
+        }
         for (RichMessageButton button : buttons) {
             if (button == null) {
                 throw new TelegramApiValidationException("Button cannot be null", this);

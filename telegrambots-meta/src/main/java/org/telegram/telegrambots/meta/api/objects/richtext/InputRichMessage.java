@@ -14,9 +14,11 @@ import lombok.extern.jackson.Jacksonized;
 import org.telegram.telegrambots.meta.api.interfaces.BotApiObject;
 import org.telegram.telegrambots.meta.api.interfaces.Validable;
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlock;
+import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockValidation;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiValidationException;
 
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * @author Ruben Bermudez
@@ -35,6 +37,7 @@ import java.util.List;
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class InputRichMessage implements BotApiObject, Validable {
+    private static final Pattern MEDIA_ID_PATTERN = Pattern.compile("[A-Za-z0-9_-]{1,64}");
     private static final String HTML_FIELD = "html";
     private static final String MARKDOWN_FIELD = "markdown";
     private static final String IS_RTL_FIELD = "is_rtl";
@@ -82,13 +85,13 @@ public class InputRichMessage implements BotApiObject, Validable {
     @Override
     public void validate() throws TelegramApiValidationException {
         int providedCount = 0;
-        if (html != null && !html.isEmpty()) {
+        if (html != null) {
             providedCount++;
         }
-        if (markdown != null && !markdown.isEmpty()) {
+        if (markdown != null) {
             providedCount++;
         }
-        if (blocks != null && !blocks.isEmpty()) {
+        if (blocks != null) {
             providedCount++;
         }
         if (providedCount == 0) {
@@ -96,6 +99,10 @@ public class InputRichMessage implements BotApiObject, Validable {
         }
         if (providedCount > 1) {
             throw new TelegramApiValidationException("Only one of html, markdown or blocks parameter can be provided", this);
+        }
+        if ((html != null && html.isEmpty()) || (markdown != null && markdown.isEmpty())
+                || (blocks != null && blocks.isEmpty())) {
+            throw new TelegramApiValidationException("Exactly one of html, markdown or blocks parameter must be provided", this);
         }
         if (blocks != null) {
             for (InputRichBlock block : blocks) {
@@ -105,5 +112,20 @@ public class InputRichMessage implements BotApiObject, Validable {
                 block.validate();
             }
         }
+        if (media != null) {
+            for (InputRichMessageMedia item : media) {
+                if (item == null) {
+                    throw new TelegramApiValidationException("Rich message media cannot be null", this);
+                }
+                if (item.getId() == null || !MEDIA_ID_PATTERN.matcher(item.getId()).matches()) {
+                    throw new TelegramApiValidationException("Rich message media id must contain 1-64 letters, numbers, underscores or hyphens", this);
+                }
+                if (item.getMedia() == null) {
+                    throw new TelegramApiValidationException("Rich message media cannot be null", this);
+                }
+                item.getMedia().validate();
+            }
+        }
     }
+
 }
