@@ -14,6 +14,7 @@ import org.telegram.telegrambots.abilitybots.api.objects.MessageContext;
 import org.telegram.telegrambots.abilitybots.api.objects.Privacy;
 import org.telegram.telegrambots.abilitybots.api.objects.Reply;
 import org.telegram.telegrambots.abilitybots.api.objects.ReplyCollection;
+import org.telegram.telegrambots.abilitybots.api.objects.ReplyFlow;
 import org.telegram.telegrambots.abilitybots.api.objects.Stats;
 import org.telegram.telegrambots.abilitybots.api.sender.SilentSender;
 import org.telegram.telegrambots.abilitybots.api.toggle.AbilityToggle;
@@ -32,6 +33,7 @@ import org.telegram.telegrambots.meta.api.objects.chatmember.ChatMemberOwner;
 import org.telegram.telegrambots.meta.api.objects.message.Message;
 import org.telegram.telegrambots.meta.generics.TelegramClient;
 
+import java.io.Serializable;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -760,17 +762,34 @@ public abstract class BaseAbilityBot implements AbilityExtension, LongPollingSin
 
     boolean filterReply(Update update) {
         if (Flag.CALLBACK_QUERY.test(update)) {
-            List<Reply> matchingReplies = replies.stream()
-                    .filter(reply -> runSilently(() -> reply.isOkFor(update), reply.name()))
-                    .toList();
-            return matchingReplies.stream()
-                    .map(reply -> runSilently(() -> {
-                        reply.actOn(this, update);
-                        updateReplyStats(reply);
-                        return false;
-                    }, reply.name()))
-                    .reduce(true, Boolean::logicalAnd);
+            try (AbilityUtils.ReplyFlowKeyScope ignored = AbilityUtils.pinReplyFlowKey(
+                    update, db, db.<Serializable, Integer>getMap(ReplyFlow.ReplyFlowBuilder.STATES))) {
+                return filterCallbackReplies(update);
+            }
         }
+        return filterReplies(update);
+    }
+
+    private boolean filterCallbackReplies(Update update) {
+        boolean unconsumed = true;
+        for (Reply reply : replies) {
+            boolean matches = runSilently(() -> reply.isOkFor(update), reply.name());
+            if (!matches) {
+                AbilityUtils.discardReplyFlowKeyCandidate(update);
+                continue;
+            }
+            AbilityUtils.commitReplyFlowKey(update);
+            boolean replyResult = runSilently(() -> {
+                reply.actOn(this, update);
+                updateReplyStats(reply);
+                return false;
+            }, reply.name());
+            unconsumed = unconsumed && replyResult;
+        }
+        return unconsumed;
+    }
+
+    private boolean filterReplies(Update update) {
         return replies.stream()
                 .filter(reply -> runSilently(() -> reply.isOkFor(update), reply.name()))
                 .map(reply -> runSilently(() -> {

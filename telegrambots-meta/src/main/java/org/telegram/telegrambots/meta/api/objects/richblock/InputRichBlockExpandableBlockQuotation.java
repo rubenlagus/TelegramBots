@@ -136,6 +136,9 @@ public class InputRichBlockExpandableBlockQuotation implements InputRichBlock {
     @Override
     public void validate() throws TelegramApiValidationException {
         InputRichBlockValidation.validateBlocks(blocks, this);
+        if (credit != null) {
+            InputRichBlockValidation.validateRichText(credit, this);
+        }
     }
 
     public static abstract class InputRichBlockExpandableBlockQuotationBuilder<C extends InputRichBlockExpandableBlockQuotation,

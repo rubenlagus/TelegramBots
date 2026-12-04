@@ -112,6 +112,10 @@ public class TestUser {
         assertTrue(User.class.getMethod("getCanJoinGroups").isAnnotationPresent(Deprecated.class));
         assertTrue(User.class.getMethod("setCanJoinGroups", Boolean.class).isAnnotationPresent(Deprecated.class));
         assertTrue(User.UserBuilder.class.getMethod("canJoinGroups", Boolean.class).isAnnotationPresent(Deprecated.class));
+        assertFalse(User.class.getMethod("getCanJoinGroups").getAnnotation(Deprecated.class).forRemoval());
+        assertFalse(User.class.getMethod("setCanJoinGroups", Boolean.class).getAnnotation(Deprecated.class).forRemoval());
+        assertFalse(User.UserBuilder.class.getMethod("canJoinGroups", Boolean.class)
+                .getAnnotation(Deprecated.class).forRemoval());
         assertFalse(BotFullInfo.class.getMethod("getCanJoinGroups").isAnnotationPresent(Deprecated.class));
         assertFalse(BotFullInfo.class.getMethod("setCanJoinGroups", Boolean.class).isAnnotationPresent(Deprecated.class));
         assertFalse(BotFullInfo.BotFullInfoBuilder.class.getMethod("canJoinGroups", Boolean.class).isAnnotationPresent(Deprecated.class));

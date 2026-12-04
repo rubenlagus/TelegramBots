@@ -160,6 +160,7 @@ public class ReplyFlow extends Reply {
             Map<Serializable, Integer> states = db.getMap(STATES);
             states.put(stateKey, id);
             stateKey(upd);
+            AbilityUtils.pinReplyFlowKey(upd, stateKey);
             AbilityUtils.cleanupReplyFlowChatInstanceKeys(db, states);
           }
         };

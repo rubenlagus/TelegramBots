@@ -21,6 +21,7 @@ import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.SwitchIn
 import org.telegram.telegrambots.meta.api.objects.webapp.WebAppInfo;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiValidationException;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
@@ -160,6 +161,12 @@ public class RichMessageButton implements Validable, BotApiObject {
         actionCount += disabled == null ? 0 : 1;
         if (actionCount != 1) {
             throw new TelegramApiValidationException("Exactly one button action must be provided", this);
+        }
+        if (callbackData != null) {
+            int callbackDataBytes = callbackData.getBytes(StandardCharsets.UTF_8).length;
+            if (callbackDataBytes < 1 || callbackDataBytes > 64) {
+                throw new TelegramApiValidationException("Callback data must contain 1-64 bytes", this);
+            }
         }
         if (style != null && !List.of("danger", "success", "primary", "link").contains(style)) {
             throw new TelegramApiValidationException("Button style must be one of danger, success, primary or link", this);
