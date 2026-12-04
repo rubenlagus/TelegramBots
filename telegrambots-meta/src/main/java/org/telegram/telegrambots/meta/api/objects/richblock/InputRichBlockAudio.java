@@ -59,5 +59,6 @@ public class InputRichBlockAudio implements InputRichBlock {
     @Override
     public void validate() throws TelegramApiValidationException {
         InputRichBlockValidation.validateMedia(audio, this);
+        InputRichBlockValidation.validateCaption(caption, this);
     }
 }

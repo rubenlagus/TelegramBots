@@ -1,21 +1,53 @@
 package org.telegram.telegrambots.meta.api.objects.richblock;
 
 import org.telegram.telegrambots.meta.api.interfaces.BotApiObject;
+import org.telegram.telegrambots.meta.api.methods.botapimethods.PartialBotApiMethod;
 import org.telegram.telegrambots.meta.api.objects.InputFile;
 import org.telegram.telegrambots.meta.api.objects.media.InputMedia;
 import org.telegram.telegrambots.meta.api.objects.media.InputMediaAnimation;
 import org.telegram.telegrambots.meta.api.objects.media.InputMediaAudio;
 import org.telegram.telegrambots.meta.api.objects.media.InputMediaDocument;
 import org.telegram.telegrambots.meta.api.objects.media.InputMediaVideo;
+import org.telegram.telegrambots.meta.api.objects.richtext.InputRichMessage;
 import org.telegram.telegrambots.meta.api.objects.richtext.RichMessageButton;
 import org.telegram.telegrambots.meta.api.objects.richtext.RichText;
 import org.telegram.telegrambots.meta.api.objects.richtext.RichTextButton;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichTextAnchorLink;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichTextBankCardNumber;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichTextBold;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichTextBotCommand;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichTextCashtag;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichTextCode;
 import org.telegram.telegrambots.meta.api.objects.richtext.RichTextConcat;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichTextCustomEmoji;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichTextDateTime;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichTextEmailAddress;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichTextHashtag;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichTextItalic;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichTextMarked;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichTextMention;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichTextPhoneNumber;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichTextPlain;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichTextReference;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichTextReferenceLink;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichTextSpoiler;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichTextStrikethrough;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichTextSubscript;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichTextSuperscript;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichTextTextMention;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichTextTonAddress;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichTextUnderline;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichTextUrl;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiValidationException;
 
 import java.util.List;
+import java.util.regex.Pattern;
 
 public final class InputRichBlockValidation {
+    private static final Pattern REMOTE_HTML_MEDIA = Pattern.compile(
+            "(?is)<(?:img|video|audio|source)\\b[^>]*\\bsrc\\s*=\\s*(['\\\"]?)(?:https?://|attach://)[^\\s>]*\\1");
+    private static final Pattern REMOTE_MARKDOWN_IMAGE = Pattern.compile(
+            "(?is)!\\[[^]]*]\\(\\s*<?(?:https?://|attach://)");
     private InputRichBlockValidation() {
     }
 
@@ -38,7 +70,7 @@ public final class InputRichBlockValidation {
         media.validateForRichBlock();
     }
 
-    static void validateRichText(RichText text, BotApiObject parent) throws TelegramApiValidationException {
+    public static void validateRichText(RichText text, BotApiObject parent) throws TelegramApiValidationException {
         if (text == null) {
             throw new TelegramApiValidationException("Rich text cannot be null", parent);
         }
@@ -55,6 +87,83 @@ public final class InputRichBlockValidation {
             for (RichText child : concat.getTexts()) {
                 validateRichText(child, parent);
             }
+        } else if (text instanceof RichTextBold wrapper) {
+            validateRichText(wrapper.getText(), parent);
+        } else if (text instanceof RichTextItalic wrapper) {
+            validateRichText(wrapper.getText(), parent);
+        } else if (text instanceof RichTextUnderline wrapper) {
+            validateRichText(wrapper.getText(), parent);
+        } else if (text instanceof RichTextStrikethrough wrapper) {
+            validateRichText(wrapper.getText(), parent);
+        } else if (text instanceof RichTextSpoiler wrapper) {
+            validateRichText(wrapper.getText(), parent);
+        } else if (text instanceof RichTextSubscript wrapper) {
+            validateRichText(wrapper.getText(), parent);
+        } else if (text instanceof RichTextSuperscript wrapper) {
+            validateRichText(wrapper.getText(), parent);
+        } else if (text instanceof RichTextMarked wrapper) {
+            validateRichText(wrapper.getText(), parent);
+        } else if (text instanceof RichTextCode wrapper) {
+            validateRichText(wrapper.getText(), parent);
+        } else if (text instanceof RichTextAnchorLink wrapper) {
+            validateRichText(wrapper.getText(), parent);
+        } else if (text instanceof RichTextBankCardNumber wrapper) {
+            validateRichText(wrapper.getText(), parent);
+        } else if (text instanceof RichTextBotCommand wrapper) {
+            validateRichText(wrapper.getText(), parent);
+        } else if (text instanceof RichTextCashtag wrapper) {
+            validateRichText(wrapper.getText(), parent);
+        } else if (text instanceof RichTextDateTime wrapper) {
+            validateRichText(wrapper.getText(), parent);
+        } else if (text instanceof RichTextEmailAddress wrapper) {
+            validateRichText(wrapper.getText(), parent);
+        } else if (text instanceof RichTextHashtag wrapper) {
+            validateRichText(wrapper.getText(), parent);
+        } else if (text instanceof RichTextMention wrapper) {
+            validateRichText(wrapper.getText(), parent);
+        } else if (text instanceof RichTextPhoneNumber wrapper) {
+            validateRichText(wrapper.getText(), parent);
+        } else if (text instanceof RichTextReference wrapper) {
+            validateRichText(wrapper.getText(), parent);
+        } else if (text instanceof RichTextReferenceLink wrapper) {
+            validateRichText(wrapper.getText(), parent);
+        } else if (text instanceof RichTextTextMention wrapper) {
+            validateRichText(wrapper.getText(), parent);
+        } else if (text instanceof RichTextTonAddress wrapper) {
+            validateRichText(wrapper.getText(), parent);
+        } else if (text instanceof RichTextUrl wrapper) {
+            validateRichText(wrapper.getText(), parent);
+        }
+    }
+
+    static void validateCaption(RichBlockCaption caption, BotApiObject parent)
+            throws TelegramApiValidationException {
+        if (caption != null) {
+            validateRichText(caption.getText(), parent);
+            if (caption.getCredit() != null) {
+                validateRichText(caption.getCredit(), parent);
+            }
+        }
+    }
+
+    public static void validateButtonText(RichText text, BotApiObject parent)
+            throws TelegramApiValidationException {
+        if (text == null) {
+            throw new TelegramApiValidationException("Button text cannot be null", parent);
+        }
+        if (text instanceof RichTextConcat concat) {
+            if (concat.getTexts() == null) {
+                throw new TelegramApiValidationException("Button text contents cannot be null", parent);
+            }
+            for (RichText child : concat.getTexts()) {
+                validateButtonText(child, parent);
+            }
+        } else if (!(text instanceof RichTextPlain)
+                && !(text instanceof RichTextCustomEmoji)
+                && !(text instanceof RichTextDateTime)) {
+            throw new TelegramApiValidationException("Button text can contain only plain text, custom emoji and date/time", parent);
+        } else {
+            validateRichText(text, parent);
         }
     }
 
@@ -65,6 +174,35 @@ public final class InputRichBlockValidation {
         }
         for (InputRichBlock block : blocks) {
             validateNoUpload(block, parent);
+        }
+    }
+
+    public static void validateNoUploads(InputRichMessage richMessage, BotApiObject parent)
+            throws TelegramApiValidationException {
+        if (richMessage == null) {
+            return;
+        }
+        if (richMessage.getMedia() != null) {
+            for (var item : richMessage.getMedia()) {
+                if (item != null) {
+                    validateNoUpload(item.getMedia(), parent);
+                }
+            }
+        }
+        validateNoUploads(richMessage.getBlocks(), parent);
+        if ((richMessage.getHtml() != null && REMOTE_HTML_MEDIA.matcher(richMessage.getHtml()).find())
+                || (richMessage.getMarkdown() != null
+                && REMOTE_MARKDOWN_IMAGE.matcher(richMessage.getMarkdown()).find())) {
+            throw new TelegramApiValidationException("Inline rich messages cannot upload media", parent);
+        }
+    }
+
+    public static void validateNoUploadsFromMethod(InputRichMessage richMessage, PartialBotApiMethod<?> parent)
+            throws TelegramApiValidationException {
+        try {
+            validateNoUploads(richMessage, (BotApiObject) null);
+        } catch (TelegramApiValidationException exception) {
+            throw new TelegramApiValidationException(exception.getMessage(), parent);
         }
     }
 

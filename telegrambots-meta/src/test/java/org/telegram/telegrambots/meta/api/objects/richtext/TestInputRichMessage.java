@@ -1,26 +1,31 @@
 package org.telegram.telegrambots.meta.api.objects.richtext;
 
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.Test;
 import org.telegram.telegrambots.meta.api.methods.send.SendRichMessage;
+import org.telegram.telegrambots.meta.api.methods.send.SendRichMessageDraft;
 import org.telegram.telegrambots.meta.api.objects.InputFile;
+import org.telegram.telegrambots.meta.api.objects.LoginUrl;
 import org.telegram.telegrambots.meta.api.objects.MessageEntity;
 import org.telegram.telegrambots.meta.api.objects.inlinequery.inputmessagecontent.InputRichMessageContent;
 import org.telegram.telegrambots.meta.api.objects.media.InputMediaAudio;
 import org.telegram.telegrambots.meta.api.objects.media.InputMediaLocation;
 import org.telegram.telegrambots.meta.api.objects.media.InputMediaPhoto;
 import org.telegram.telegrambots.meta.api.objects.media.InputMediaVideo;
+import org.telegram.telegrambots.meta.api.objects.media.InputMediaVoiceNote;
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockAudio;
+import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockBlockQuotation;
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockButtons;
+import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockDetails;
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockExpandableBlockQuotation;
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockPhoto;
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockParagraph;
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockTable;
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockVideo;
+import org.telegram.telegrambots.meta.api.objects.richblock.RichBlockCaption;
 import org.telegram.telegrambots.meta.api.objects.richblock.RichBlockTableCell;
-import org.telegram.telegrambots.meta.api.objects.richtext.RichTextButton;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiValidationException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.File;
 import java.util.Collections;
@@ -176,8 +181,130 @@ public class TestInputRichMessage {
                 .build();
 
         assertDoesNotThrow(message::validate);
+        JsonNode json = new JsonMapper().valueToTree(message);
+        assertFalse(json.has("html"));
+        assertFalse(json.has("markdown"));
+        assertTrue(json.has("blocks"));
         assertThrows(TelegramApiValidationException.class,
                 () -> InputRichMessage.builder().html("").build().validate());
+    }
+
+    @Test
+    public void testValidateAcceptsVoiceNoteMedia() {
+        InputRichMessage message = InputRichMessage.builder()
+                .html("<img src=\"tg://voice_note?id=voice\">")
+                .media(List.of(new InputRichMessageMedia("voice", new InputMediaVoiceNote("voice-file-id"))))
+                .build();
+
+        assertDoesNotThrow(message::validate);
+    }
+
+    @Test
+    public void testValidateRejectsDuplicateMediaIds() {
+        InputRichMessage message = InputRichMessage.builder()
+                .html("<img src=\"tg://photo?id=photo\">")
+                .media(List.of(
+                        new InputRichMessageMedia("photo", new InputMediaPhoto("photo-file-id")),
+                        new InputRichMessageMedia("photo", new InputMediaPhoto("another-photo-file-id"))))
+                .build();
+
+        assertThrows(TelegramApiValidationException.class, message::validate);
+    }
+
+    @Test
+    public void testValidateFindsButtonsNestedInFormattingAndBlockTextFields() {
+        RichTextButton invalidButton = RichTextButton.builder()
+                .button(org.telegram.telegrambots.meta.api.objects.richtext.RichMessageButton.builder()
+                        .text(new RichTextPlain("Button")).build())
+                .build();
+        List<InputRichMessage> messages = List.of(
+                InputRichMessage.builder().blocks(List.of(new InputRichBlockParagraph(
+                        new RichTextBold(invalidButton)))).build(),
+                InputRichMessage.builder().blocks(List.of(InputRichBlockDetails.builder()
+                        .summary(invalidButton)
+                        .blocks(List.of(new InputRichBlockParagraph(new RichTextPlain("Details"))))
+                        .build())).build(),
+                InputRichMessage.builder().blocks(List.of(InputRichBlockPhoto.builder()
+                        .photo(new InputMediaPhoto("photo-file-id"))
+                        .caption(RichBlockCaption.builder().text(invalidButton).build())
+                        .build())).build(),
+                InputRichMessage.builder().blocks(List.of(InputRichBlockBlockQuotation.builder()
+                        .blocks(List.of(new InputRichBlockParagraph(new RichTextPlain("Quote"))))
+                        .credit(invalidButton)
+                        .build())).build());
+
+        for (InputRichMessage message : messages) {
+            assertThrows(TelegramApiValidationException.class, message::validate);
+        }
+    }
+
+    @Test
+    public void testButtonValidationRejectsInvalidTextUrlAndLoginUsername() {
+        RichMessageButton invalidText = RichMessageButton.builder()
+                        .text(new RichTextBold(new RichTextPlain("Button")))
+                        .callbackData("callback")
+                        .build();
+        RichMessageButton invalidUrl = RichMessageButton.builder()
+                        .text(new RichTextPlain("Button"))
+                        .url("ftp://example.com")
+                        .build();
+        RichMessageButton emptyUrl = RichMessageButton.builder()
+                .text(new RichTextPlain("Button"))
+                .url("")
+                .build();
+        RichMessageButton invalidLoginUrl = RichMessageButton.builder()
+                        .text(new RichTextPlain("Button"))
+                        .loginUrl(LoginUrl.builder().url("https://example.com").botUsername("other_bot").build())
+                        .build();
+
+        assertThrows(TelegramApiValidationException.class, invalidText::validate);
+        assertThrows(TelegramApiValidationException.class, invalidUrl::validate);
+        assertThrows(TelegramApiValidationException.class, emptyUrl::validate);
+        assertThrows(TelegramApiValidationException.class, invalidLoginUrl::validate);
+    }
+
+    @Test
+    public void testInlineRichMessageRejectsRemoteMediaInHtml() {
+        InputRichMessageContent content = InputRichMessageContent.builder()
+                .richMessage(InputRichMessage.builder().html("<img src=\"https://example.com/photo.jpg\">").build())
+                .build();
+
+        assertThrows(TelegramApiValidationException.class, content::validate);
+    }
+
+    @Test
+    public void testInlineRichMessageRejectsRemoteMediaInMarkdown() {
+        InputRichMessageContent content = InputRichMessageContent.builder()
+                .richMessage(InputRichMessage.builder().markdown("![photo](https://example.com/photo.jpg)").build())
+                .build();
+
+        assertThrows(TelegramApiValidationException.class, content::validate);
+    }
+
+    @Test
+    public void testDraftRejectsRemoteMediaInRichMessageHtml() {
+        SendRichMessageDraft draft = SendRichMessageDraft.builder()
+                .chatId(1L)
+                .draftId(1)
+                .richMessage(InputRichMessage.builder().html("<img src=\"https://example.com/photo.jpg\">").build())
+                .build();
+
+        assertThrows(TelegramApiValidationException.class, draft::validate);
+    }
+
+    @Test
+    public void testDraftRejectsDirectMediaUploadsInNestedBlocks() {
+        SendRichMessageDraft draft = SendRichMessageDraft.builder()
+                .chatId(1L)
+                .draftId(1)
+                .richMessage(InputRichMessage.builder().blocks(List.of(InputRichBlockExpandableBlockQuotation.builder()
+                        .blocks(List.of(InputRichBlockPhoto.builder()
+                                .photo(new InputMediaPhoto(new File("photo.jpg"), "photo"))
+                                .build()))
+                        .build())).build())
+                .build();
+
+        assertThrows(TelegramApiValidationException.class, draft::validate);
     }
 
     @Test

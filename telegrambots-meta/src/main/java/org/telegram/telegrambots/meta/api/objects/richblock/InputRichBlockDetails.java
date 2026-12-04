@@ -68,6 +68,7 @@ public class InputRichBlockDetails implements InputRichBlock {
 
     @Override
     public void validate() throws TelegramApiValidationException {
+        InputRichBlockValidation.validateRichText(summary, this);
         InputRichBlockValidation.validateBlocks(blocks, this);
     }
 }

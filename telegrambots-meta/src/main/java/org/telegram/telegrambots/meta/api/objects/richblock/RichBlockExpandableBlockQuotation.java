@@ -23,6 +23,9 @@ import java.util.Objects;
  * @version 10.5
  * A block quotation, corresponding to the HTML tag &lt;blockquote&gt;
  * with custom attribute "expandable".
+ *
+ * @apiNote Deprecated {@code getText()} compatibility accessors can represent only a single paragraph; legacy
+ * Java readers cannot recover multi-block quotations from this class.
  */
 @EqualsAndHashCode(callSuper = false)
 @Getter

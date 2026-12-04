@@ -35,8 +35,9 @@ class TestGetMeFullInfo {
         assertEquals(User.class, GetMe.class.getMethod("deserializeResponse", String.class).getReturnType());
         assertEquals(User.class, ((ParameterizedType) GetMe.class.getGenericSuperclass()).getActualTypeArguments()[0]);
         assertInstanceOf(User.class, legacyResult);
-        assertFalse(legacyResult instanceof BotFullInfo);
+        assertInstanceOf(BotFullInfo.class, legacyResult);
         assertBotFields(typedResult);
+        assertBotFields((BotFullInfo) legacyResult);
         assertEquals(42L, legacyResult.getId());
         assertTrue(legacyResult.getIsBot());
         assertEquals("Bot", legacyResult.getFirstName());
@@ -46,10 +47,10 @@ class TestGetMeFullInfo {
         assertTrue(legacyResult.getSupportsGuestQueries());
         assertTrue(legacyResult.getSupportInlineQueries());
         JsonNode legacyJson = mapper.readTree(mapper.writeValueAsString(legacyResult));
-        assertFalse(legacyJson.has("active_usernames"));
-        assertFalse(legacyJson.has("inline_query_placeholder"));
-        assertFalse(legacyJson.has("needs_inline_query_location"));
-        assertFalse(legacyJson.has("has_topic_sidebar"));
+        assertTrue(legacyJson.has("active_usernames"));
+        assertTrue(legacyJson.has("inline_query_placeholder"));
+        assertTrue(legacyJson.has("needs_inline_query_location"));
+        assertTrue(legacyJson.has("has_topic_sidebar"));
     }
 
     @Test
@@ -78,6 +79,7 @@ class TestGetMeFullInfo {
                 "{\"ok\":true,\"result\":{\"id\":42,\"is_bot\":true,\"first_name\":\"Bot\"}}");
 
         assertEquals(new User(42L, "Bot", true), legacyResult);
+        assertEquals(legacyResult, new User(42L, "Bot", true));
         assertEquals(1L, ObjectStreamClass.lookup(BotFullInfo.class).getSerialVersionUID());
     }
 
