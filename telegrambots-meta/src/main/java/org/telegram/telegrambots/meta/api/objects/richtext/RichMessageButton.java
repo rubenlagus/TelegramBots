@@ -15,12 +15,15 @@ import lombok.extern.jackson.Jacksonized;
 import org.telegram.telegrambots.meta.api.interfaces.BotApiObject;
 import org.telegram.telegrambots.meta.api.interfaces.Validable;
 import org.telegram.telegrambots.meta.api.objects.LoginUrl;
+import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockValidation;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.CopyTextButton;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.DisabledButton;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.SwitchInlineQueryChosenChat;
 import org.telegram.telegrambots.meta.api.objects.webapp.WebAppInfo;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiValidationException;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
@@ -149,6 +152,7 @@ public class RichMessageButton implements Validable, BotApiObject {
 
     @Override
     public void validate() throws TelegramApiValidationException {
+        InputRichBlockValidation.validateButtonText(text, this);
         int actionCount = 0;
         actionCount += url == null ? 0 : 1;
         actionCount += callbackData == null ? 0 : 1;
@@ -174,8 +178,14 @@ public class RichMessageButton implements Validable, BotApiObject {
         if ("link".equals(style) && callbackData == null) {
             throw new TelegramApiValidationException("Link style is only allowed for callback buttons", this);
         }
+        if (url != null && !isSupportedUrl(url)) {
+            throw new TelegramApiValidationException("Button URL must be an HTTP, HTTPS or tg:// URL", this);
+        }
         if (loginUrl != null) {
             loginUrl.validate();
+            if (loginUrl.getBotUsername() != null) {
+                throw new TelegramApiValidationException("Login URL bot_username is not supported for rich message buttons", this);
+            }
         }
         if (webApp != null) {
             webApp.validate();
@@ -185,6 +195,23 @@ public class RichMessageButton implements Validable, BotApiObject {
         }
         if (copyText != null) {
             copyText.validate();
+        }
+    }
+
+    private boolean isSupportedUrl(String value) {
+        if (value.isEmpty()) {
+            return false;
+        }
+        try {
+            URI uri = new URI(value);
+            String scheme = uri.getScheme();
+            if (scheme == null || !("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)
+                    || "tg".equalsIgnoreCase(scheme))) {
+                return false;
+            }
+            return !("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) || uri.getHost() != null;
+        } catch (URISyntaxException e) {
+            return false;
         }
     }
 }

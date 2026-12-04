@@ -31,6 +31,7 @@ import org.telegram.telegrambots.meta.generics.TelegramClient;
 
 import java.io.IOException;
 import java.io.Serializable;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -304,14 +305,16 @@ public class TestReplyFlow {
     assertFalse(bot.filterReply(message));
     assertFalse(bot.filterReply(inlineStart));
 
+    Map<Serializable, Integer> states = db.getMap(ReplyFlow.ReplyFlowBuilder.STATES);
+    assertEquals(201, states.get(2002L), new HashMap<>(states).toString());
+    assertEquals(202, states.get("callback-chat-instance:collision-instance"), new HashMap<>(states).toString());
+
     Update accessibleContinue = accessibleCallbackQuery(2002L, "collision-instance", "continue");
     assertFalse(bot.filterReply(accessibleContinue));
-
-    Map<Serializable, Integer> states = db.getMap(ReplyFlow.ReplyFlowBuilder.STATES);
     assertEquals(1, bot.chatFlowCompletions.get());
     assertEquals(0, bot.inlineFlowCompletions.get());
     assertFalse(states.containsKey(2002L));
-    assertEquals(202, states.get("callback-chat-instance:collision-instance"));
+    assertEquals(202, states.get("callback-chat-instance:collision-instance"), new HashMap<>(states).toString());
   }
 
   @Test
@@ -328,6 +331,48 @@ public class TestReplyFlow {
     assertEquals(1, bot.inlineFlowCompletions.get());
     assertEquals(201, states.get(2002L));
     assertFalse(states.containsKey(inlineKey));
+  }
+
+  @Test
+  void inaccessibleCallbackPrefersItsChatStateWhenChatAndInlineStatesCollide() {
+    Map<Serializable, Integer> states = db.getMap(ReplyFlow.ReplyFlowBuilder.STATES);
+    String inlineKey = "callback-chat-instance:collision-instance";
+    states.put(2002L, 201);
+    states.put(inlineKey, 202);
+    db.<String, Long>getMap(CALLBACK_CHAT_INSTANCE_MAP).put(inlineKey, 2002L);
+
+    assertFalse(bot.filterReply(inaccessibleCallbackQuery(2002L, "collision-instance", "continue")));
+
+    assertEquals(1, bot.chatFlowCompletions.get());
+    assertEquals(0, bot.inlineFlowCompletions.get());
+    assertEquals(202, states.get(inlineKey));
+    assertFalse(states.containsKey(2002L));
+  }
+
+  @Test
+  void unmatchedAccessibleCallbackDoesNotMigrateInlineState() {
+    Map<Serializable, Integer> states = db.getMap(ReplyFlow.ReplyFlowBuilder.STATES);
+    String inlineKey = "callback-chat-instance:rejected-instance";
+    states.put(inlineKey, 202);
+
+    assertTrue(bot.filterReply(accessibleCallbackQuery(2007L, "rejected-instance", "not-a-reply")));
+
+    assertEquals(202, states.get(inlineKey));
+    assertFalse(states.containsKey(2007L));
+    assertEquals(2007L, db.<String, Long>getMap(CALLBACK_CHAT_INSTANCE_MAP).get(inlineKey));
+  }
+
+  @Test
+  void validationFailureDoesNotMigrateInlineState() {
+    Map<Serializable, Integer> states = db.getMap(ReplyFlow.ReplyFlowBuilder.STATES);
+    String inlineKey = "callback-chat-instance:validation-instance";
+    states.put(inlineKey, 306);
+
+    assertFalse(bot.filterReply(accessibleCallbackQuery(2008L, "validation-instance", "validation-rejected")));
+
+    assertEquals(1, bot.callbackValidationFailures.get());
+    assertEquals(306, states.get(inlineKey));
+    assertFalse(states.containsKey(2008L));
   }
 
   @Test
@@ -533,6 +578,39 @@ public class TestReplyFlow {
   }
 
   @Test
+  void childResolverCanCorrelateTheParentStateForNestedFlow() {
+    ReplyFlow child = ReplyFlow.builder(db, 110)
+        .action((unused, update) -> {})
+        .onlyIf(Flag.CALLBACK_QUERY::test)
+        .callbackQueryChatIdResolver(update -> 3002L)
+        .next(Reply.of((unused, update) -> {}, update -> true))
+        .build();
+    ReplyFlow parent = ReplyFlow.builder(db, 111)
+        .action((unused, update) -> {})
+        .onlyIf(Flag.MESSAGE::test)
+        .next(child)
+        .build();
+    Update message = new Update();
+    message.setMessage(Message.builder().chat(Chat.builder().id(3002L).type("private").build()).build());
+    parent.actOn(bot, message);
+
+    Reply nested = parent.nextReplies().iterator().next();
+    Update callback = inlineCallbackQuery("child-resolver-instance", "continue");
+
+    assertTrue(nested.isOkFor(callback));
+  }
+
+  @Test
+  void oneUseResolverResultIsRetainedThroughoutCallbackDispatch() {
+    assertFalse(bot.filterReply(inlineCallbackQuery("one-use-instance", "one-use-start")));
+
+    Map<Serializable, Integer> states = db.getMap(ReplyFlow.ReplyFlowBuilder.STATES);
+    assertEquals(1, bot.oneUseResolverCalls.get(), new HashMap<>(states).toString());
+    assertEquals(308, states.get(3007L), new HashMap<>(states).toString());
+    assertFalse(states.containsKey("callback-chat-instance:one-use-instance"));
+  }
+
+  @Test
   void messageStateIsNotGuessedForAnUnseenInlineChatInstance() {
     Reply completion = Reply.of((unused, update) -> {},
         update -> Flag.CALLBACK_QUERY.test(update) && "continue".equals(update.getCallbackQuery().getData()));
@@ -618,6 +696,22 @@ public class TestReplyFlow {
     query.setFrom(User.builder().id(999L).firstName("A").isBot(false).build());
     query.setMessage(Message.builder()
         .chat(Chat.builder().id(chatId).type("private").build())
+        .build());
+    query.setChatInstance(chatInstance);
+    query.setData(data);
+    Update update = new Update();
+    update.setCallbackQuery(query);
+    return update;
+  }
+
+  private Update inaccessibleCallbackQuery(Long chatId, String chatInstance, String data) {
+    CallbackQuery query = new CallbackQuery();
+    query.setId("query");
+    query.setFrom(User.builder().id(999L).firstName("A").isBot(false).build());
+    query.setMessage(InaccessibleMessage.builder()
+        .chat(Chat.builder().id(chatId).type("private").build())
+        .messageId(3)
+        .date(0)
         .build());
     query.setChatInstance(chatInstance);
     query.setData(data);
@@ -810,6 +904,8 @@ public class TestReplyFlow {
     private final AtomicInteger childCallbackActions = new AtomicInteger();
     private final AtomicInteger resolverFlowCompletions = new AtomicInteger();
     private final AtomicInteger accessibleStartCompletions = new AtomicInteger();
+    private final AtomicInteger callbackValidationFailures = new AtomicInteger();
+    private final AtomicInteger oneUseResolverCalls = new AtomicInteger();
 
     private ReplyFlowBot(TelegramClient telegramClient, String botUsername, DBContext db) {
       super(telegramClient, botUsername, db);
@@ -926,6 +1022,28 @@ public class TestReplyFlow {
           .next(Reply.of((unused, update) -> accessibleStartCompletions.incrementAndGet(),
               update -> Flag.CALLBACK_QUERY.test(update)
                   && "accessible-continue".equals(update.getCallbackQuery().getData())))
+          .build();
+    }
+
+    public ReplyFlow callbackValidationFlow() {
+      return ReplyFlow.builder(db, 306)
+          .action((unused, update) -> {})
+          .onlyIf(update -> Flag.CALLBACK_QUERY.test(update)
+              && "validation-rejected".equals(update.getCallbackQuery().getData()))
+          .validate(update -> false, (unused, update) -> callbackValidationFailures.incrementAndGet())
+          .next(Reply.of((unused, update) -> {}, update -> Flag.CALLBACK_QUERY.test(update)
+              && "validation-next".equals(update.getCallbackQuery().getData())))
+          .build();
+    }
+
+    public ReplyFlow oneUseResolverFlow() {
+      return ReplyFlow.builder(db, 308)
+          .action((unused, update) -> {})
+          .onlyIf(update -> Flag.CALLBACK_QUERY.test(update)
+              && "one-use-start".equals(update.getCallbackQuery().getData()))
+          .callbackQueryChatIdResolver(update -> oneUseResolverCalls.getAndIncrement() == 0 ? 3007L : null)
+          .next(Reply.of((unused, update) -> {}, update -> Flag.CALLBACK_QUERY.test(update)
+              && "one-use-continue".equals(update.getCallbackQuery().getData())))
           .build();
     }
 

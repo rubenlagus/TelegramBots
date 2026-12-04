@@ -46,11 +46,6 @@ public class InputRichMessageContent implements InputMessageContent {
             throw new TelegramApiValidationException("RichMessage parameter can't be null", this);
         }
         richMessage.validate();
-        if (richMessage.getMedia() != null) {
-            for (var item : richMessage.getMedia()) {
-                InputRichBlockValidation.validateNoUpload(item.getMedia(), this);
-            }
-        }
-        InputRichBlockValidation.validateNoUploads(richMessage.getBlocks(), this);
+        InputRichBlockValidation.validateNoUploads(richMessage, this);
     }
 }

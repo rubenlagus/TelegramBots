@@ -18,11 +18,14 @@ import org.telegram.telegrambots.meta.api.objects.media.InputMediaAudio;
 import org.telegram.telegrambots.meta.api.objects.media.InputMediaDocument;
 import org.telegram.telegrambots.meta.api.objects.media.InputMediaPhoto;
 import org.telegram.telegrambots.meta.api.objects.media.InputMediaVideo;
+import org.telegram.telegrambots.meta.api.objects.media.InputMediaVoiceNote;
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlock;
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockValidation;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiValidationException;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -55,12 +58,14 @@ public class InputRichMessage implements BotApiObject, Validable {
      * Optional. Content of the rich message to send described using HTML formatting.
      */
     @JsonProperty(HTML_FIELD)
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
     private String html;
 
     /**
      * Optional. Content of the rich message to send described using Markdown formatting.
      */
     @JsonProperty(MARKDOWN_FIELD)
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
     private String markdown;
 
     /**
@@ -79,6 +84,7 @@ public class InputRichMessage implements BotApiObject, Validable {
      * Optional. Content of the rich message to send described as a list of blocks
      */
     @JsonProperty(BLOCKS_FIELD)
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
     private List<InputRichBlock> blocks;
 
     /**
@@ -115,12 +121,16 @@ public class InputRichMessage implements BotApiObject, Validable {
             }
         }
         if (media != null) {
+            Set<String> mediaIds = new HashSet<>();
             for (InputRichMessageMedia item : media) {
                 if (item == null) {
                     throw new TelegramApiValidationException("Rich message media cannot be null", this);
                 }
                 if (item.getId() == null || !MEDIA_ID_PATTERN.matcher(item.getId()).matches()) {
                     throw new TelegramApiValidationException("Rich message media id must contain 1-64 letters, numbers, underscores or hyphens", this);
+                }
+                if (!mediaIds.add(item.getId())) {
+                    throw new TelegramApiValidationException("Rich message media ids must be unique", this);
                 }
                 if (item.getMedia() == null) {
                     throw new TelegramApiValidationException("Rich message media cannot be null", this);
@@ -129,7 +139,8 @@ public class InputRichMessage implements BotApiObject, Validable {
                         && !(item.getMedia() instanceof InputMediaVideo)
                         && !(item.getMedia() instanceof InputMediaAnimation)
                         && !(item.getMedia() instanceof InputMediaAudio)
-                        && !(item.getMedia() instanceof InputMediaDocument)) {
+                        && !(item.getMedia() instanceof InputMediaDocument)
+                        && !(item.getMedia() instanceof InputMediaVoiceNote)) {
                     throw new TelegramApiValidationException("Unsupported rich message media type", this);
                 }
                 item.getMedia().validateForRichBlock();

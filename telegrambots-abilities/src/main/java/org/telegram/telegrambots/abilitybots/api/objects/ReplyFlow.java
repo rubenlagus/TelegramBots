@@ -23,10 +23,13 @@ import static com.google.common.collect.Lists.newArrayList;
 public class ReplyFlow extends Reply {
 
   private final Set<Reply> nextReplies;
+  private final Function<Update, Long> callbackQueryChatIdResolver;
 
-  private ReplyFlow(List<Predicate<Update>> conditions, BiConsumer<BaseAbilityBot, Update> action, Set<Reply> nextReplies, String name) {
+  private ReplyFlow(List<Predicate<Update>> conditions, BiConsumer<BaseAbilityBot, Update> action,
+                    Set<Reply> nextReplies, String name, Function<Update, Long> callbackQueryChatIdResolver) {
     super(conditions, action, name);
     this.nextReplies = nextReplies;
+    this.callbackQueryChatIdResolver = callbackQueryChatIdResolver;
   }
 
   public static ReplyFlowBuilder builder(DBContext db) {
@@ -124,6 +127,7 @@ public class ReplyFlow extends Reply {
     public ReplyFlowBuilder next(Reply nextReply) {
       List<Predicate<Update>> statefulConditions = toStateful(nextReply.conditions());
       BiConsumer<BaseAbilityBot, Update> statefulAction = nextReply.action().andThen((unused, upd) -> {
+        AbilityUtils.migrateReplyFlowKeyToMessageChat(upd, db, db.getMap(STATES));
         Serializable stateKey = stateKey(upd, id);
         if (stateKey != null) {
           Map<Serializable, Integer> states = db.getMap(STATES);
@@ -138,9 +142,13 @@ public class ReplyFlow extends Reply {
     }
 
     public ReplyFlowBuilder next(ReplyFlow nextReplyFlow) {
-      List<Predicate<Update>> statefulConditions = toStateful(nextReplyFlow.conditions());
+      Function<Update, Long> resolver = callbackQueryChatIdResolver != null
+          ? callbackQueryChatIdResolver : nextReplyFlow.callbackQueryChatIdResolver;
+      List<Predicate<Update>> statefulConditions = toStateful(nextReplyFlow.conditions(),
+          resolver);
 
-      ReplyFlow statefulReplyFlow = new ReplyFlow(statefulConditions, nextReplyFlow.action(), nextReplyFlow.nextReplies(), nextReplyFlow.name());
+      ReplyFlow statefulReplyFlow = new ReplyFlow(statefulConditions, nextReplyFlow.action(), nextReplyFlow.nextReplies(),
+          nextReplyFlow.name(), nextReplyFlow.callbackQueryChatIdResolver);
       nextReplies.add(statefulReplyFlow);
       return this;
     }
@@ -152,6 +160,7 @@ public class ReplyFlow extends Reply {
       BiConsumer<BaseAbilityBot, Update> stateTransition;
       if (nextReplies.size() > 0) {
          stateTransition = (bot, upd) -> {
+          AbilityUtils.migrateReplyFlowKeyToMessageChat(upd, db, db.getMap(STATES));
           Serializable stateKey = stateKey(upd, id);
           if (stateKey == null) {
             stateKey = stateKey(upd);
@@ -161,11 +170,13 @@ public class ReplyFlow extends Reply {
             states.put(stateKey, id);
             stateKey(upd);
             AbilityUtils.pinReplyFlowKey(upd, stateKey);
+            AbilityUtils.commitReplyFlowChatInstanceAssociation(upd, stateKey);
             AbilityUtils.cleanupReplyFlowChatInstanceKeys(db, states);
           }
         };
       } else {
         stateTransition = (bot, upd) -> {
+          AbilityUtils.migrateReplyFlowKeyToMessageChat(upd, db, db.getMap(STATES));
           Serializable stateKey = stateKey(upd, id);
           if (stateKey == null) {
             stateKey = stateKey(upd);
@@ -197,14 +208,20 @@ public class ReplyFlow extends Reply {
         }
       };
 
-      return new ReplyFlow(flowConditions, statefulAction, nextReplies, name);
+      return new ReplyFlow(flowConditions, statefulAction, nextReplies, name, callbackQueryChatIdResolver);
     }
 
     @NotNull
     private List<Predicate<Update>> toStateful(List<Predicate<Update>> conditions) {
+      return toStateful(conditions, callbackQueryChatIdResolver);
+    }
+
+    @NotNull
+    private List<Predicate<Update>> toStateful(List<Predicate<Update>> conditions,
+                                                Function<Update, Long> resolver) {
       List<Predicate<Update>> statefulConditions = newArrayList(conditions);
       statefulConditions.add(0, upd -> {
-        Serializable stateKey = stateKey(upd, id);
+        Serializable stateKey = stateKey(upd, id, resolver);
         if (stateKey == null) {
           return false;
         }
@@ -220,8 +237,11 @@ public class ReplyFlow extends Reply {
     }
 
     private Serializable stateKey(Update update, int expectedStateId) {
-      return AbilityUtils.getReplyFlowKey(update, db, db.<Serializable, Integer>getMap(STATES), expectedStateId,
-          callbackQueryChatIdResolver);
+      return stateKey(update, expectedStateId, callbackQueryChatIdResolver);
+    }
+
+    private Serializable stateKey(Update update, int expectedStateId, Function<Update, Long> resolver) {
+      return AbilityUtils.getReplyFlowKey(update, db, db.<Serializable, Integer>getMap(STATES), expectedStateId, resolver);
     }
   }
 }

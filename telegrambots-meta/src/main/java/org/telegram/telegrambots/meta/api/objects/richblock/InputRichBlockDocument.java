@@ -59,5 +59,6 @@ public class InputRichBlockDocument implements InputRichBlock {
     @Override
     public void validate() throws TelegramApiValidationException {
         InputRichBlockValidation.validateMedia(document, this);
+        InputRichBlockValidation.validateCaption(caption, this);
     }
 }
