@@ -4,14 +4,22 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.Test;
 import org.telegram.telegrambots.meta.api.methods.send.SendRichMessage;
+import org.telegram.telegrambots.meta.api.objects.InputFile;
+import org.telegram.telegrambots.meta.api.objects.MessageEntity;
 import org.telegram.telegrambots.meta.api.objects.inlinequery.inputmessagecontent.InputRichMessageContent;
+import org.telegram.telegrambots.meta.api.objects.media.InputMediaAudio;
+import org.telegram.telegrambots.meta.api.objects.media.InputMediaLocation;
 import org.telegram.telegrambots.meta.api.objects.media.InputMediaPhoto;
+import org.telegram.telegrambots.meta.api.objects.media.InputMediaVideo;
+import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockAudio;
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockButtons;
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockExpandableBlockQuotation;
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockPhoto;
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockParagraph;
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockTable;
+import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockVideo;
 import org.telegram.telegrambots.meta.api.objects.richblock.RichBlockTableCell;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichTextButton;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiValidationException;
 
 import java.io.File;
@@ -160,6 +168,19 @@ public class TestInputRichMessage {
     }
 
     @Test
+    public void testEmptyAlternativeFormatDoesNotConflictWithNonEmptyBlocks() {
+        InputRichMessage message = InputRichMessage.builder()
+                .html("")
+                .markdown("")
+                .blocks(List.of(new InputRichBlockParagraph(new RichTextPlain("Hello"))))
+                .build();
+
+        assertDoesNotThrow(message::validate);
+        assertThrows(TelegramApiValidationException.class,
+                () -> InputRichMessage.builder().html("").build().validate());
+    }
+
+    @Test
     public void testValidateRejectsInvalidMessageMediaEntries() {
         InputRichMessage nullMedia = InputRichMessage.builder().html("text")
                 .media(Collections.singletonList(null)).build();
@@ -202,6 +223,97 @@ public class TestInputRichMessage {
         assertThrows(TelegramApiValidationException.class, noAction::validate);
         assertThrows(TelegramApiValidationException.class, multipleActions::validate);
         assertThrows(TelegramApiValidationException.class, badAlignment::validate);
+    }
+
+    @Test
+    public void testValidateIgnoresCaptionOptionsOnMessageMedia() {
+        InputRichMessage message = InputRichMessage.builder()
+                .html("text")
+                .media(List.of(new InputRichMessageMedia("photo_1", InputMediaPhoto.builder()
+                        .media("photo-file-id")
+                        .parseMode("HTML")
+                        .captionEntities(List.of(MessageEntity.builder().type("bold").offset(0).length(1).build()))
+                        .build())))
+                .build();
+
+        assertDoesNotThrow(message::validate);
+    }
+
+    @Test
+    public void testValidateInlineRichMessageRejectsUrlMediaAndNestedThumbnailUploads() {
+        InputRichMessage urlMedia = InputRichMessage.builder()
+                .blocks(List.of(InputRichBlockPhoto.builder()
+                        .photo(new InputMediaPhoto("https://example.com/photo.jpg"))
+                        .build()))
+                .build();
+        InputRichMessage thumbnailUpload = InputRichMessage.builder()
+                .blocks(List.of(InputRichBlockAudio.builder()
+                        .audio(InputMediaAudio.builder()
+                                .media("audio-file-id")
+                                .thumbnail(new InputFile(new File("thumbnail.jpg"), "thumbnail.jpg"))
+                                .build())
+                        .build()))
+                .build();
+        InputRichMessage urlVideoCover = InputRichMessage.builder()
+                .blocks(List.of(InputRichBlockVideo.builder()
+                        .video(InputMediaVideo.builder()
+                                .media("video-file-id")
+                                .cover(new InputFile("https://example.com/cover.jpg"))
+                                .build())
+                        .build()))
+                .build();
+
+        assertThrows(TelegramApiValidationException.class,
+                () -> InputRichMessageContent.builder().richMessage(urlMedia).build().validate());
+        assertThrows(TelegramApiValidationException.class,
+                () -> InputRichMessageContent.builder().richMessage(thumbnailUpload).build().validate());
+        assertThrows(TelegramApiValidationException.class,
+                () -> InputRichMessageContent.builder().richMessage(urlVideoCover).build().validate());
+    }
+
+    @Test
+    public void testValidateRejectsUnsupportedLocationMessageMedia() {
+        InputRichMessage message = InputRichMessage.builder()
+                .html("text")
+                .media(List.of(new InputRichMessageMedia("location_1",
+                        new InputMediaLocation(1.0, 2.0))))
+                .build();
+
+        assertThrows(TelegramApiValidationException.class, message::validate);
+    }
+
+    @Test
+    public void testValidateNestedButtonsInParagraphsAndQuotationCredits() {
+        RichTextButton invalidButton = new RichTextButton(
+                RichMessageButton.builder().text(new RichTextPlain("Button")).build());
+        InputRichBlockParagraph paragraph = InputRichBlockParagraph.builder().text(invalidButton).build();
+        InputRichBlockExpandableBlockQuotation quotation = InputRichBlockExpandableBlockQuotation.builder()
+                .blocks(List.of(new InputRichBlockParagraph(new RichTextPlain("Quote"))))
+                .credit(invalidButton)
+                .build();
+
+        assertThrows(TelegramApiValidationException.class, paragraph::validate);
+        assertThrows(TelegramApiValidationException.class, quotation::validate);
+    }
+
+    @Test
+    public void testValidateButtonCallbackDataByteLength() {
+        RichMessageButton emptyCallback = RichMessageButton.builder()
+                .text(new RichTextPlain("Button"))
+                .callbackData("")
+                .build();
+        RichMessageButton oversizedCallback = RichMessageButton.builder()
+                .text(new RichTextPlain("Button"))
+                .callbackData("é".repeat(33))
+                .build();
+        RichMessageButton maximumCallback = RichMessageButton.builder()
+                .text(new RichTextPlain("Button"))
+                .callbackData("é".repeat(32))
+                .build();
+
+        assertThrows(TelegramApiValidationException.class, emptyCallback::validate);
+        assertThrows(TelegramApiValidationException.class, oversizedCallback::validate);
+        assertDoesNotThrow(maximumCallback::validate);
     }
 
     @Test

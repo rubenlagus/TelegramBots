@@ -42,6 +42,20 @@ class TestGetMeFullInfo {
         assertEquals("Bot", legacyResult.getFirstName());
         assertEquals("sample_bot", legacyResult.getUserName());
         assertTrue(legacyResult.getCanJoinGroups());
+        assertFalse(legacyResult.getCanReadAllGroupMessages());
+        assertTrue(legacyResult.getSupportsGuestQueries());
+        assertTrue(legacyResult.getSupportInlineQueries());
+        JsonNode legacyJson = mapper.readTree(mapper.writeValueAsString(legacyResult));
+        assertFalse(legacyJson.has("active_usernames"));
+        assertFalse(legacyJson.has("inline_query_placeholder"));
+        assertFalse(legacyJson.has("needs_inline_query_location"));
+        assertFalse(legacyJson.has("has_topic_sidebar"));
+    }
+
+    @Test
+    void legacyGetMeDeprecationDoesNotCauseRemovalWarnings() {
+        assertTrue(GetMe.class.isAnnotationPresent(Deprecated.class));
+        assertFalse(GetMe.class.getAnnotation(Deprecated.class).forRemoval());
     }
 
     @Test

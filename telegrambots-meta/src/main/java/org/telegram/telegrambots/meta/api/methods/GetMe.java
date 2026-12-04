@@ -17,7 +17,7 @@ import org.telegram.telegrambots.meta.exceptions.TelegramApiRequestException;
  * A simple method for testing your bot's auth token. Requires no parameters.
  * Returns full bot information.
  */
-@Deprecated(forRemoval = true)
+@Deprecated
 @EqualsAndHashCode(callSuper = false)
 @Getter
 @Setter

@@ -29,6 +29,7 @@ import org.telegram.telegrambots.meta.api.interfaces.BotApiObject;
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class WriteAccessAllowed implements BotApiObject {
+    private static final long serialVersionUID = 5510548147880557657L;
 
     private static final String FROM_REQUEST_FIELD = "from_request";
     private static final String WEB_APP_NAME_FIELD = "web_app_name";

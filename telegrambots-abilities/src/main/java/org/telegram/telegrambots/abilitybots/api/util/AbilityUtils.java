@@ -32,8 +32,9 @@ import static org.apache.commons.lang3.StringUtils.isEmpty;
  * Helper and utility methods
  */
 public final class AbilityUtils {
-  private static final String REPLY_FLOW_CHAT_INSTANCES = "reply_flow_chat_instance_keys";
+  private static final String REPLY_FLOW_CHAT_INSTANCES = "abilitybots.internal.reply-flow.chat-instance-keys";
   private static final String CALLBACK_CHAT_INSTANCE_PREFIX = "callback-chat-instance:";
+  private static final ThreadLocal<ReplyFlowKeyContext> REPLY_FLOW_KEY_CONTEXT = new ThreadLocal<>();
   public static User EMPTY_USER = new User(0L, "", false);
 
   private AbilityUtils() {
@@ -144,8 +145,7 @@ public final class AbilityUtils {
       String chatType = widgetChatType(update.getWidgetQuery());
       return "group".equals(chatType);
     } else if (Flag.CALLBACK_QUERY.test(update)) {
-      return update.getCallbackQuery().getMessage() != null
-              && update.getCallbackQuery().getMessage().isGroupMessage();
+      return "group".equals(callbackQueryChatType(update));
     } else if (Flag.CHANNEL_POST.test(update)) {
       return update.getChannelPost().isGroupMessage();
     } else if (Flag.EDITED_CHANNEL_POST.test(update)) {
@@ -172,8 +172,7 @@ public final class AbilityUtils {
       String chatType = widgetChatType(update.getWidgetQuery());
       return "supergroup".equals(chatType);
     } else if (Flag.CALLBACK_QUERY.test(update)) {
-      return update.getCallbackQuery().getMessage() != null
-              && update.getCallbackQuery().getMessage().isSuperGroupMessage();
+      return "supergroup".equals(callbackQueryChatType(update));
     } else if (Flag.CHANNEL_POST.test(update)) {
       return update.getChannelPost().isSuperGroupMessage();
     } else if (Flag.EDITED_CHANNEL_POST.test(update)) {
@@ -304,13 +303,23 @@ public final class AbilityUtils {
    */
   public static Serializable getReplyFlowKey(Update update, DBContext db, Map<Serializable, Integer> flowStates,
                                              Integer expectedStateId, Function<Update, Long> callbackQueryChatIdResolver) {
+    ReplyFlowKeyContext context = REPLY_FLOW_KEY_CONTEXT.get();
+    if (Flag.CALLBACK_QUERY.test(update) && context != null && context.update == update && context.key != null) {
+      return context.key;
+    }
     Serializable key = getReplyFlowKey(update);
     if (!Flag.CALLBACK_QUERY.test(update)) {
       return key;
     }
+    if (context != null && context.update == update && context.candidateKey != null && expectedStateId == null) {
+      return context.candidateKey;
+    }
 
     String chatInstance = update.getCallbackQuery().getChatInstance();
     if (chatInstance == null || chatInstance.isEmpty()) {
+      if (expectedStateId != null && key != null && Objects.equals(flowStates.get(key), expectedStateId)) {
+        setReplyFlowKeyCandidate(update, key);
+      }
       return key;
     }
 
@@ -319,14 +328,14 @@ public final class AbilityUtils {
     cleanupReplyFlowChatInstanceKeys(chatIdsByInstance, flowStates);
 
     Long chatId = getChatId(update);
-    boolean accessibleCallback = chatId != null;
+    boolean accessibleCallback = update.getCallbackQuery().getMessage() instanceof Message && chatId != null;
     boolean trustedCallbackCorrelation = false;
+    if (chatId == null) {
+      chatId = chatIdsByInstance.get(instanceKey);
+    }
     if (chatId == null && callbackQueryChatIdResolver != null) {
       chatId = callbackQueryChatIdResolver.apply(update);
       trustedCallbackCorrelation = chatId != null;
-    }
-    if (chatId == null) {
-      chatId = chatIdsByInstance.get(instanceKey);
     }
     if (chatId == null) {
       return instanceKey;
@@ -337,28 +346,118 @@ public final class AbilityUtils {
     if ((trustedCallbackCorrelation || (accessibleCallback && (inlineState != null || chatState != null)))) {
       chatIdsByInstance.put(instanceKey, chatId);
     }
-    if (expectedStateId == null && getChatId(update) == null && inlineState != null) {
-      return instanceKey;
-    }
     if (expectedStateId != null) {
       if (accessibleCallback && chatState != null) {
-        return chatId;
+        key = chatId;
+      } else if (Objects.equals(inlineState, expectedStateId) && !Objects.equals(chatState, expectedStateId)) {
+        key = instanceKey;
+      } else if (Objects.equals(chatState, expectedStateId)) {
+        key = chatId;
+      } else {
+        key = null;
       }
-      if (Objects.equals(inlineState, expectedStateId) && !Objects.equals(chatState, expectedStateId)) {
-        return instanceKey;
+      if (key != null && Objects.equals(flowStates.get(key), expectedStateId)) {
+        setReplyFlowKeyCandidate(update, key);
+        return key;
       }
-      if (Objects.equals(chatState, expectedStateId)) {
-        return chatId;
+      if (key != null) {
+        return key;
       }
     }
-
-    if (inlineState != null && chatState == null) {
+    if (accessibleCallback && inlineState != null && chatState == null) {
       flowStates.remove(instanceKey);
       flowStates.put(chatId, inlineState);
       chatState = inlineState;
     }
 
-    return chatId;
+    if (accessibleCallback) {
+      key = chatState != null ? chatId : inlineState != null ? instanceKey : chatId;
+    } else {
+      key = inlineState != null ? instanceKey : chatId;
+    }
+    if (expectedStateId != null && Objects.equals(flowStates.get(key), expectedStateId)) {
+      setReplyFlowKeyCandidate(update, key);
+    }
+    return key;
+  }
+
+  /**
+   * Pins the selected callback identity for the duration of a reply dispatch so state changes by one
+   * reply cannot make later replies in the same dispatch switch to a different flow key.
+   */
+  public static ReplyFlowKeyScope pinReplyFlowKey(Update update, DBContext db,
+                                                   Map<Serializable, Integer> flowStates) {
+    ReplyFlowKeyContext previous = REPLY_FLOW_KEY_CONTEXT.get();
+    ReplyFlowKeyContext context = new ReplyFlowKeyContext(update);
+    Serializable key = getReplyFlowKey(update, db, flowStates);
+    if (key != null && flowStates.containsKey(key)) {
+      context.key = key;
+    }
+    REPLY_FLOW_KEY_CONTEXT.set(context);
+    return new ReplyFlowKeyScope(previous);
+  }
+
+  public static void commitReplyFlowKey(Update update) {
+    ReplyFlowKeyContext context = REPLY_FLOW_KEY_CONTEXT.get();
+    if (context != null && context.update == update && context.key == null) {
+      context.key = context.candidateKey;
+      context.candidateKey = null;
+    }
+  }
+
+  public static void discardReplyFlowKeyCandidate(Update update) {
+    ReplyFlowKeyContext context = REPLY_FLOW_KEY_CONTEXT.get();
+    if (context != null && context.update == update && context.key == null) {
+      context.candidateKey = null;
+    }
+  }
+
+  public static void pinReplyFlowKey(Update update, Serializable key) {
+    ReplyFlowKeyContext context = REPLY_FLOW_KEY_CONTEXT.get();
+    if (context != null && context.update == update && key != null) {
+      context.key = key;
+      context.candidateKey = null;
+    }
+  }
+
+  private static void setReplyFlowKeyCandidate(Update update, Serializable key) {
+    ReplyFlowKeyContext context = REPLY_FLOW_KEY_CONTEXT.get();
+    if (context != null && context.update == update && context.key == null) {
+      context.candidateKey = key;
+    }
+  }
+
+  private static String callbackQueryChatType(Update update) {
+    return update.getCallbackQuery().getMessage() instanceof Message
+            && update.getCallbackQuery().getMessage().getChat() != null
+            ? update.getCallbackQuery().getMessage().getChat().getType() : null;
+  }
+
+  private static final class ReplyFlowKeyContext {
+    private final Update update;
+    private Serializable key;
+    private Serializable candidateKey;
+
+    private ReplyFlowKeyContext(Update update) {
+      this.update = update;
+    }
+  }
+
+  public static final class ReplyFlowKeyScope implements AutoCloseable {
+    private final ReplyFlowKeyContext previous;
+
+    private ReplyFlowKeyScope(ReplyFlowKeyContext previous) {
+      this.previous = previous;
+    }
+
+    @Override
+    public void close() {
+      if (previous == null) {
+        REPLY_FLOW_KEY_CONTEXT.remove();
+      } else {
+        REPLY_FLOW_KEY_CONTEXT.set(previous);
+      }
+    }
   }
 
   /**
@@ -373,7 +472,8 @@ public final class AbilityUtils {
     chatIdsByInstance.entrySet().removeIf(entry -> {
       String instanceKey = entry.getKey();
       Long chatId = entry.getValue();
-      return !flowStates.containsKey(instanceKey) && !flowStates.containsKey(chatId);
+      return instanceKey != null && instanceKey.startsWith(CALLBACK_CHAT_INSTANCE_PREFIX)
+              && !flowStates.containsKey(instanceKey) && !flowStates.containsKey(chatId);
     });
   }
 

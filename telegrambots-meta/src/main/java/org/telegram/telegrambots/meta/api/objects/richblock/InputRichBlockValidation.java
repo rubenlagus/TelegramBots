@@ -3,8 +3,14 @@ package org.telegram.telegrambots.meta.api.objects.richblock;
 import org.telegram.telegrambots.meta.api.interfaces.BotApiObject;
 import org.telegram.telegrambots.meta.api.objects.InputFile;
 import org.telegram.telegrambots.meta.api.objects.media.InputMedia;
+import org.telegram.telegrambots.meta.api.objects.media.InputMediaAnimation;
+import org.telegram.telegrambots.meta.api.objects.media.InputMediaAudio;
+import org.telegram.telegrambots.meta.api.objects.media.InputMediaDocument;
 import org.telegram.telegrambots.meta.api.objects.media.InputMediaVideo;
-import org.telegram.telegrambots.meta.api.objects.media.InputMediaVoiceNote;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichMessageButton;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichText;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichTextButton;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichTextConcat;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiValidationException;
 
 import java.util.List;
@@ -32,6 +38,26 @@ public final class InputRichBlockValidation {
         media.validateForRichBlock();
     }
 
+    static void validateRichText(RichText text, BotApiObject parent) throws TelegramApiValidationException {
+        if (text == null) {
+            throw new TelegramApiValidationException("Rich text cannot be null", parent);
+        }
+        if (text instanceof RichTextButton richTextButton) {
+            RichMessageButton button = richTextButton.getButton();
+            if (button == null) {
+                throw new TelegramApiValidationException("Rich text button cannot be null", parent);
+            }
+            button.validate();
+        } else if (text instanceof RichTextConcat concat) {
+            if (concat.getTexts() == null) {
+                throw new TelegramApiValidationException("Rich text contents cannot be null", parent);
+            }
+            for (RichText child : concat.getTexts()) {
+                validateRichText(child, parent);
+            }
+        }
+    }
+
     public static void validateNoUploads(List<InputRichBlock> blocks, BotApiObject parent)
             throws TelegramApiValidationException {
         if (blocks == null) {
@@ -47,12 +73,21 @@ public final class InputRichBlockValidation {
         if (media == null) {
             return;
         }
-        if (media.isNewMedia() || (media.getMedia() != null && media.getMedia().startsWith("attach://"))) {
+        String mediaReference = media.getMedia();
+        if (media.isNewMedia() || (mediaReference != null && (mediaReference.startsWith("attach://")
+                || mediaReference.regionMatches(true, 0, "http://", 0, 7)
+                || mediaReference.regionMatches(true, 0, "https://", 0, 8)))) {
             throw new TelegramApiValidationException("Inline rich messages cannot upload media", parent);
         }
         if (media instanceof InputMediaVideo video) {
             validateNoUpload(video.getCover(), parent);
             validateNoUpload(video.getThumbnail(), parent);
+        } else if (media instanceof InputMediaAnimation animation) {
+            validateNoUpload(animation.getThumbnail(), parent);
+        } else if (media instanceof InputMediaAudio audio) {
+            validateNoUpload(audio.getThumbnail(), parent);
+        } else if (media instanceof InputMediaDocument document) {
+            validateNoUpload(document.getThumbnail(), parent);
         }
     }
 
@@ -92,8 +127,10 @@ public final class InputRichBlockValidation {
 
     private static void validateNoUpload(InputFile file, BotApiObject parent)
             throws TelegramApiValidationException {
-        if (file != null && (file.isNew()
-                || (file.getAttachName() != null && file.getAttachName().startsWith("attach://")))) {
+        String fileReference = file == null ? null : file.getAttachName();
+        if (file != null && (file.isNew() || (fileReference != null && (fileReference.startsWith("attach://")
+                || fileReference.regionMatches(true, 0, "http://", 0, 7)
+                || fileReference.regionMatches(true, 0, "https://", 0, 8))))) {
             throw new TelegramApiValidationException("Inline rich messages cannot upload media", parent);
         }
     }

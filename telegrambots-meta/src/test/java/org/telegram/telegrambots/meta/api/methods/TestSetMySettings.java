@@ -67,6 +67,36 @@ class TestSetMySettings {
     }
 
     @Test
+    void testSettingsDeserializeAllWireValuesIncludingExplicitDefaults() throws Exception {
+        String json = "{\"supports_inline_queries\":false,\"inline_query_placeholder\":\"\","
+                + "\"needs_inline_query_location\":false,\"inline_feedback_share_denominator\":0,"
+                + "\"can_join_groups\":false,\"can_read_all_group_messages\":false,"
+                + "\"can_connect_to_business\":false,\"can_manage_bots\":false,"
+                + "\"supports_guest_queries\":false,\"supports_join_request_queries\":false,"
+                + "\"has_topics_enabled\":false,\"allows_users_to_create_topics\":false,"
+                + "\"has_topic_sidebar\":false,\"can_communicate_with_bots\":false,"
+                + "\"callback_query_mode\":\"default\"}";
+
+        SetMySettings settings = jsonMapper.readValue(json, SetMySettings.class);
+
+        assertFalse(settings.getSupportsInlineQueries());
+        assertEquals("", settings.getInlineQueryPlaceholder());
+        assertFalse(settings.getNeedsInlineQueryLocation());
+        assertEquals(0, settings.getInlineFeedbackShareDenominator());
+        assertFalse(settings.getCanJoinGroups());
+        assertFalse(settings.getCanReadAllGroupMessages());
+        assertFalse(settings.getCanConnectToBusiness());
+        assertFalse(settings.getCanManageBots());
+        assertFalse(settings.getSupportsGuestQueries());
+        assertFalse(settings.getSupportsJoinRequestQueries());
+        assertFalse(settings.getHasTopicsEnabled());
+        assertFalse(settings.getAllowsUsersToCreateTopics());
+        assertFalse(settings.getHasTopicSidebar());
+        assertFalse(settings.getCanCommunicateWithBots());
+        assertEquals("default", settings.getCallbackQueryMode());
+    }
+
+    @Test
     void testNullSettingsAreOmitted() throws Exception {
         JsonNode json = jsonMapper.readTree(jsonMapper.writeValueAsString(SetMySettings.builder()
                 .supportsInlineQueries(false)

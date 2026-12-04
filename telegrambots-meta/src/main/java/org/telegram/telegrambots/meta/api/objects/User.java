@@ -172,7 +172,7 @@ public class User implements BotApiObject {
     /**
      * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
      */
-    @Deprecated(forRemoval = true)
+    @Deprecated
     public Boolean getCanJoinGroups() {
         return canJoinGroups;
     }
@@ -180,7 +180,7 @@ public class User implements BotApiObject {
     /**
      * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
      */
-    @Deprecated(forRemoval = true)
+    @Deprecated
     public void setCanJoinGroups(Boolean canJoinGroups) {
         this.canJoinGroups = canJoinGroups;
     }
@@ -188,7 +188,7 @@ public class User implements BotApiObject {
     /**
      * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
      */
-    @Deprecated(forRemoval = true)
+    @Deprecated
     public Boolean getCanReadAllGroupMessages() {
         return canReadAllGroupMessages;
     }
@@ -196,7 +196,7 @@ public class User implements BotApiObject {
     /**
      * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
      */
-    @Deprecated(forRemoval = true)
+    @Deprecated
     public void setCanReadAllGroupMessages(Boolean canReadAllGroupMessages) {
         this.canReadAllGroupMessages = canReadAllGroupMessages;
     }
@@ -204,7 +204,7 @@ public class User implements BotApiObject {
     /**
      * @deprecated Bot settings are available on {@link BotFullInfo#getSupportsInlineQueries()}. Use {@link GetMeFullInfo} to retrieve them.
      */
-    @Deprecated(forRemoval = true)
+    @Deprecated
     public Boolean getSupportInlineQueries() {
         return supportInlineQueries;
     }
@@ -212,7 +212,7 @@ public class User implements BotApiObject {
     /**
      * @deprecated Bot settings are available on {@link BotFullInfo#getSupportsInlineQueries()}. Use {@link GetMeFullInfo} to retrieve them.
      */
-    @Deprecated(forRemoval = true)
+    @Deprecated
     public void setSupportInlineQueries(Boolean supportInlineQueries) {
         this.supportInlineQueries = supportInlineQueries;
     }
@@ -220,7 +220,7 @@ public class User implements BotApiObject {
     /**
      * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
      */
-    @Deprecated(forRemoval = true)
+    @Deprecated
     public Boolean getCanConnectToBusiness() {
         return canConnectToBusiness;
     }
@@ -228,7 +228,7 @@ public class User implements BotApiObject {
     /**
      * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
      */
-    @Deprecated(forRemoval = true)
+    @Deprecated
     public void setCanConnectToBusiness(Boolean canConnectToBusiness) {
         this.canConnectToBusiness = canConnectToBusiness;
     }
@@ -236,7 +236,7 @@ public class User implements BotApiObject {
     /**
      * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
      */
-    @Deprecated(forRemoval = true)
+    @Deprecated
     public Boolean getHasMainWebApp() {
         return hasMainWebApp;
     }
@@ -244,7 +244,7 @@ public class User implements BotApiObject {
     /**
      * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
      */
-    @Deprecated(forRemoval = true)
+    @Deprecated
     public void setHasMainWebApp(Boolean hasMainWebApp) {
         this.hasMainWebApp = hasMainWebApp;
     }
@@ -252,7 +252,7 @@ public class User implements BotApiObject {
     /**
      * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
      */
-    @Deprecated(forRemoval = true)
+    @Deprecated
     public Boolean getHasTopicsEnabled() {
         return hasTopicsEnabled;
     }
@@ -260,7 +260,7 @@ public class User implements BotApiObject {
     /**
      * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
      */
-    @Deprecated(forRemoval = true)
+    @Deprecated
     public void setHasTopicsEnabled(Boolean hasTopicsEnabled) {
         this.hasTopicsEnabled = hasTopicsEnabled;
     }
@@ -268,7 +268,7 @@ public class User implements BotApiObject {
     /**
      * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
      */
-    @Deprecated(forRemoval = true)
+    @Deprecated
     public Boolean getAllowsUsersToCreateTopics() {
         return allowsUsersToCreateTopics;
     }
@@ -276,7 +276,7 @@ public class User implements BotApiObject {
     /**
      * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
      */
-    @Deprecated(forRemoval = true)
+    @Deprecated
     public void setAllowsUsersToCreateTopics(Boolean allowsUsersToCreateTopics) {
         this.allowsUsersToCreateTopics = allowsUsersToCreateTopics;
     }
@@ -284,7 +284,7 @@ public class User implements BotApiObject {
     /**
      * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
      */
-    @Deprecated(forRemoval = true)
+    @Deprecated
     public Boolean getCanManageBots() {
         return canManageBots;
     }
@@ -292,7 +292,7 @@ public class User implements BotApiObject {
     /**
      * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
      */
-    @Deprecated(forRemoval = true)
+    @Deprecated
     public void setCanManageBots(Boolean canManageBots) {
         this.canManageBots = canManageBots;
     }
@@ -300,7 +300,7 @@ public class User implements BotApiObject {
     /**
      * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
      */
-    @Deprecated(forRemoval = true)
+    @Deprecated
     public Boolean getSupportsGuestQueries() {
         return supportsGuestQueries;
     }
@@ -308,7 +308,7 @@ public class User implements BotApiObject {
     /**
      * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
      */
-    @Deprecated(forRemoval = true)
+    @Deprecated
     public void setSupportsGuestQueries(Boolean supportsGuestQueries) {
         this.supportsGuestQueries = supportsGuestQueries;
     }
@@ -316,7 +316,7 @@ public class User implements BotApiObject {
     /**
      * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
      */
-    @Deprecated(forRemoval = true)
+    @Deprecated
     public Boolean getSupportsJoinRequestQueries() {
         return supportsJoinRequestQueries;
     }
@@ -324,7 +324,7 @@ public class User implements BotApiObject {
     /**
      * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
      */
-    @Deprecated(forRemoval = true)
+    @Deprecated
     public void setSupportsJoinRequestQueries(Boolean supportsJoinRequestQueries) {
         this.supportsJoinRequestQueries = supportsJoinRequestQueries;
     }
@@ -333,7 +333,7 @@ public class User implements BotApiObject {
         /**
          * @deprecated Bot settings are available through the {@link BotFullInfo} builder.
          */
-        @Deprecated(forRemoval = true)
+        @Deprecated
         @JsonProperty(CAN_JOIN_GROUPS_FIELD)
         public B canJoinGroups(Boolean canJoinGroups) {
             this.canJoinGroups = canJoinGroups;
@@ -343,7 +343,7 @@ public class User implements BotApiObject {
         /**
          * @deprecated Bot settings are available through the {@link BotFullInfo} builder.
          */
-        @Deprecated(forRemoval = true)
+        @Deprecated
         @JsonProperty(CAN_READ_ALL_GROUP_MESSAGES_FIELD)
         public B canReadAllGroupMessages(Boolean canReadAllGroupMessages) {
             this.canReadAllGroupMessages = canReadAllGroupMessages;
@@ -353,7 +353,7 @@ public class User implements BotApiObject {
         /**
          * @deprecated Bot settings are available through the {@link BotFullInfo} builder.
          */
-        @Deprecated(forRemoval = true)
+        @Deprecated
         @JsonProperty(SUPPORT_INLINE_QUERIES_FIELD)
         public B supportInlineQueries(Boolean supportInlineQueries) {
             this.supportInlineQueries = supportInlineQueries;
@@ -363,7 +363,7 @@ public class User implements BotApiObject {
         /**
          * @deprecated Bot settings are available through the {@link BotFullInfo} builder.
          */
-        @Deprecated(forRemoval = true)
+        @Deprecated
         @JsonProperty(CAN_CONNECT_TO_BUSINESS_FIELD)
         public B canConnectToBusiness(Boolean canConnectToBusiness) {
             this.canConnectToBusiness = canConnectToBusiness;
@@ -373,7 +373,7 @@ public class User implements BotApiObject {
         /**
          * @deprecated Bot settings are available through the {@link BotFullInfo} builder.
          */
-        @Deprecated(forRemoval = true)
+        @Deprecated
         @JsonProperty(HAS_MAIN_WEB_APP_FIELD)
         public B hasMainWebApp(Boolean hasMainWebApp) {
             this.hasMainWebApp = hasMainWebApp;
@@ -383,7 +383,7 @@ public class User implements BotApiObject {
         /**
          * @deprecated Bot settings are available through the {@link BotFullInfo} builder.
          */
-        @Deprecated(forRemoval = true)
+        @Deprecated
         @JsonProperty(HAS_TOPICS_ENABLED_FIELD)
         public B hasTopicsEnabled(Boolean hasTopicsEnabled) {
             this.hasTopicsEnabled = hasTopicsEnabled;
@@ -393,7 +393,7 @@ public class User implements BotApiObject {
         /**
          * @deprecated Bot settings are available through the {@link BotFullInfo} builder.
          */
-        @Deprecated(forRemoval = true)
+        @Deprecated
         @JsonProperty(ALLOWS_USERS_TO_CREATE_TOPICS_FIELD)
         public B allowsUsersToCreateTopics(Boolean allowsUsersToCreateTopics) {
             this.allowsUsersToCreateTopics = allowsUsersToCreateTopics;
@@ -403,7 +403,7 @@ public class User implements BotApiObject {
         /**
          * @deprecated Bot settings are available through the {@link BotFullInfo} builder.
          */
-        @Deprecated(forRemoval = true)
+        @Deprecated
         @JsonProperty(CAN_MANAGE_BOTS_FIELD)
         public B canManageBots(Boolean canManageBots) {
             this.canManageBots = canManageBots;
@@ -413,7 +413,7 @@ public class User implements BotApiObject {
         /**
          * @deprecated Bot settings are available through the {@link BotFullInfo} builder.
          */
-        @Deprecated(forRemoval = true)
+        @Deprecated
         @JsonProperty(SUPPORTS_GUEST_QUERIES_FIELD)
         public B supportsGuestQueries(Boolean supportsGuestQueries) {
             this.supportsGuestQueries = supportsGuestQueries;
@@ -423,7 +423,7 @@ public class User implements BotApiObject {
         /**
          * @deprecated Bot settings are available through the {@link BotFullInfo} builder.
          */
-        @Deprecated(forRemoval = true)
+        @Deprecated
         @JsonProperty(SUPPORTS_JOIN_REQUEST_QUERIES_FIELD)
         public B supportsJoinRequestQueries(Boolean supportsJoinRequestQueries) {
             this.supportsJoinRequestQueries = supportsJoinRequestQueries;

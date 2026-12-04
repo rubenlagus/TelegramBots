@@ -15,9 +15,13 @@ import org.telegram.telegrambots.abilitybots.api.sender.SilentSender;
 import org.telegram.telegrambots.abilitybots.api.db.MapDBContext;
 import org.telegram.telegrambots.abilitybots.api.util.AbilityUtils;
 import org.telegram.telegrambots.meta.api.objects.CallbackQuery;
+import org.telegram.telegrambots.meta.api.objects.chatmember.ChatMember;
+import org.telegram.telegrambots.meta.api.objects.chatmember.ChatMemberAdministrator;
+import org.telegram.telegrambots.meta.api.methods.groupadministration.GetChatAdministrators;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.api.objects.User;
 import org.telegram.telegrambots.meta.api.objects.chat.Chat;
+import org.telegram.telegrambots.meta.api.objects.message.InaccessibleMessage;
 import org.telegram.telegrambots.meta.api.objects.message.Message;
 import org.telegram.telegrambots.meta.api.objects.polls.Poll;
 import org.telegram.telegrambots.meta.api.objects.widget.SharedWidgetQuery;
@@ -28,17 +32,20 @@ import org.telegram.telegrambots.meta.generics.TelegramClient;
 import java.io.IOException;
 import java.io.Serializable;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
+import static com.google.common.collect.Lists.newArrayList;
 import static com.google.common.collect.Sets.newHashSet;
 import static org.apache.commons.lang3.StringUtils.EMPTY;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.only;
@@ -50,6 +57,7 @@ import static org.telegram.telegrambots.abilitybots.api.util.AbilityUtils.getCha
 public class TestReplyFlow {
   private static final int INITIAL_STATE = 1;
   private static final int INTERIM_STATE = 2;
+  private static final String CALLBACK_CHAT_INSTANCE_MAP = "abilitybots.internal.reply-flow.chat-instance-keys";
   private DBContext db;
   private ReplyFlowBot bot;
 
@@ -213,7 +221,7 @@ public class TestReplyFlow {
     assertEquals(1, completions.get());
     assertFalse(states.containsKey(1001L));
     assertEquals(103, states.get(1002L));
-    assertFalse(db.<String, Long>getMap("reply_flow_chat_instance_keys")
+    assertFalse(db.<String, Long>getMap(CALLBACK_CHAT_INSTANCE_MAP)
         .containsKey("callback-chat-instance:accessible-instance-1"));
 
     Update continueSecond = inlineCallbackQuery("accessible-instance-2", "continue");
@@ -221,7 +229,7 @@ public class TestReplyFlow {
     statefulCompletion.actOn(bot, continueSecond);
     assertEquals(2, completions.get());
     assertFalse(states.containsKey(1002L));
-    assertFalse(db.<String, Long>getMap("reply_flow_chat_instance_keys")
+    assertFalse(db.<String, Long>getMap(CALLBACK_CHAT_INSTANCE_MAP)
         .containsKey("callback-chat-instance:accessible-instance-2"));
   }
 
@@ -304,6 +312,180 @@ public class TestReplyFlow {
     assertEquals(0, bot.inlineFlowCompletions.get());
     assertFalse(states.containsKey(2002L));
     assertEquals(202, states.get("callback-chat-instance:collision-instance"));
+  }
+
+  @Test
+  void inlineCallbackConsumesOnlyTheInlineFlowWhenChatAndInlineStatesCollide() {
+    Map<Serializable, Integer> states = db.getMap(ReplyFlow.ReplyFlowBuilder.STATES);
+    String inlineKey = "callback-chat-instance:collision-instance";
+    states.put(2002L, 201);
+    states.put(inlineKey, 202);
+    db.<String, Long>getMap(CALLBACK_CHAT_INSTANCE_MAP).put(inlineKey, 2002L);
+
+    assertFalse(bot.filterReply(inlineCallbackQuery("collision-instance", "continue")));
+
+    assertEquals(0, bot.chatFlowCompletions.get());
+    assertEquals(1, bot.inlineFlowCompletions.get());
+    assertEquals(201, states.get(2002L));
+    assertFalse(states.containsKey(inlineKey));
+  }
+
+  @Test
+  void nestedInlineTransitionKeepsTheStateKeyThatMatchedItsParent() {
+    String inlineKey = "callback-chat-instance:nested-collision";
+    Map<Serializable, Integer> states = db.getMap(ReplyFlow.ReplyFlowBuilder.STATES);
+    states.put(2003L, 201);
+    states.put(inlineKey, 202);
+    db.<String, Long>getMap(CALLBACK_CHAT_INSTANCE_MAP).put(inlineKey, 2003L);
+
+    ReplyFlow child = ReplyFlow.builder(db, 203)
+        .action((unused, update) -> {})
+        .onlyIf(update -> Flag.CALLBACK_QUERY.test(update)
+            && "continue".equals(update.getCallbackQuery().getData()))
+        .next(Reply.of((unused, update) -> {}, update -> true))
+        .build();
+    ReplyFlow parent = ReplyFlow.builder(db, 202)
+        .action((unused, update) -> {})
+        .onlyIf(Flag.CALLBACK_QUERY::test)
+        .next(child)
+        .build();
+    Reply nested = parent.nextReplies().iterator().next();
+    Update callback = inlineCallbackQuery("nested-collision", "continue");
+
+    try (AbilityUtils.ReplyFlowKeyScope ignored = AbilityUtils.pinReplyFlowKey(callback, db, states)) {
+      assertTrue(nested.isOkFor(callback));
+      nested.actOn(bot, callback);
+    }
+
+    assertEquals(201, states.get(2003L));
+    assertEquals(203, states.get(inlineKey));
+  }
+
+  @Test
+  void callbackRepliesAreCheckedAfterEarlierActionsUpdateState() {
+    Update start = new Update();
+    start.setMessage(Message.builder().chat(Chat.builder().id(2004L).type("private").build())
+        .text("sibling-start").build());
+    assertFalse(bot.filterReply(start));
+
+    assertFalse(bot.filterReply(accessibleCallbackQuery(2004L, "sibling-instance", "continue")));
+
+    assertEquals(1, bot.siblingCompletions.get());
+    assertFalse(db.<Serializable, Integer>getMap(ReplyFlow.ReplyFlowBuilder.STATES).containsKey(2004L));
+  }
+
+  @Test
+  void parentCallbackCanStartAndRunItsChildOnTheSameUpdate() {
+    assertFalse(bot.filterReply(accessibleCallbackQuery(2005L, "parent-child", "go")));
+
+    assertEquals(1, bot.parentCallbackActions.get());
+    assertEquals(1, bot.childCallbackActions.get());
+    assertFalse(db.<Serializable, Integer>getMap(ReplyFlow.ReplyFlowBuilder.STATES).containsKey(2005L));
+  }
+
+  @Test
+  void cachedCallbackChatAssociationAvoidsCallingResolver() {
+    String instanceKey = "callback-chat-instance:cached-instance";
+    Map<Serializable, Integer> states = db.getMap(ReplyFlow.ReplyFlowBuilder.STATES);
+    states.put(4001L, 106);
+    db.<String, Long>getMap(CALLBACK_CHAT_INSTANCE_MAP).put(instanceKey, 4001L);
+    AtomicInteger resolverCalls = new AtomicInteger();
+
+    Serializable resolved = AbilityUtils.getReplyFlowKey(inlineCallbackQuery("cached-instance", "continue"),
+        db, states, 106, update -> {
+          resolverCalls.incrementAndGet();
+          return 4999L;
+        });
+
+    assertEquals(4001L, resolved);
+    assertEquals(0, resolverCalls.get());
+  }
+
+  @Test
+  void inaccessibleGroupCallbackDoesNotChangeLegacyAuthorizationLocality() {
+    Update groupUpdate = inaccessibleCallbackUpdate("group");
+    Update supergroupUpdate = inaccessibleCallbackUpdate("supergroup");
+    ChatMember groupAdmin = mock(ChatMember.class);
+    when(groupAdmin.getStatus()).thenReturn(ChatMemberAdministrator.STATUS);
+    when(groupAdmin.getUser()).thenReturn(User.builder().id(500L).firstName("Admin").isBot(false).build());
+    when(silent.execute(any(GetChatAdministrators.class))).thenReturn(Optional.of(newArrayList(groupAdmin)));
+
+    assertFalse(AbilityUtils.isGroupUpdate(groupUpdate));
+    assertFalse(AbilityUtils.isSuperGroupUpdate(groupUpdate));
+    assertFalse(AbilityUtils.isGroupUpdate(supergroupUpdate));
+    assertFalse(AbilityUtils.isSuperGroupUpdate(supergroupUpdate));
+    assertEquals(Privacy.PUBLIC, bot.getPrivacy(groupUpdate, 500L));
+    Update accessibleGroup = accessibleGroupCallbackUpdate("group");
+    assertTrue(AbilityUtils.isGroupUpdate(accessibleGroup));
+    assertTrue(AbilityUtils.isSuperGroupUpdate(accessibleGroupCallbackUpdate("supergroup")));
+    assertEquals(Privacy.GROUP_ADMIN, bot.getPrivacy(accessibleGroup, 500L));
+  }
+
+  private Update inaccessibleCallbackUpdate(String chatType) {
+    CallbackQuery query = new CallbackQuery();
+    query.setId("query");
+    query.setMessage(InaccessibleMessage.builder()
+        .chat(Chat.builder().id(-100L).type(chatType).build())
+        .messageId(3)
+        .date(0)
+        .build());
+    Update update = new Update();
+    update.setCallbackQuery(query);
+    return update;
+  }
+
+  private Update accessibleGroupCallbackUpdate(String chatType) {
+    CallbackQuery query = new CallbackQuery();
+    query.setId("query");
+    query.setMessage(Message.builder()
+        .chat(Chat.builder().id(-100L).type(chatType).build())
+        .build());
+    Update update = new Update();
+    update.setCallbackQuery(query);
+    return update;
+  }
+
+  @Test
+  void replyFlowCleanupDoesNotDeletePreexistingApplicationMapEntries() {
+    Map<String, Object> applicationData = db.getMap("reply_flow_chat_instance_keys");
+    applicationData.put("customer", 99L);
+
+    Update start = new Update();
+    start.setMessage(Message.builder()
+        .chat(Chat.builder().id(3003L).type("private").build())
+        .text("sibling-start")
+        .build());
+    bot.filterReply(start);
+
+    assertEquals(99L, applicationData.get("customer"));
+  }
+
+  @Test
+  void registeredResolverCorrelatesInlineCallbackDuringDispatch() {
+    Update start = new Update();
+    start.setMessage(Message.builder()
+        .chat(Chat.builder().id(3004L).type("private").build())
+        .text("resolver-start")
+        .build());
+    assertFalse(bot.filterReply(start));
+
+    Update continuation = inlineCallbackQuery("registered-resolver-instance", "resolver-continue");
+    assertFalse(bot.filterReply(continuation));
+
+    assertEquals(1, bot.resolverFlowCompletions.get());
+    assertFalse(db.<Serializable, Integer>getMap(ReplyFlow.ReplyFlowBuilder.STATES).containsKey(3004L));
+  }
+
+  @Test
+  void registeredAccessibleCallbackStartAssociatesItsInlineContinuation() {
+    assertFalse(bot.filterReply(accessibleCallbackQuery(3005L, "registered-accessible-instance", "accessible-start")));
+    assertTrue(db.<String, Long>getMap(CALLBACK_CHAT_INSTANCE_MAP)
+        .containsKey("callback-chat-instance:registered-accessible-instance"));
+
+    assertFalse(bot.filterReply(inlineCallbackQuery("registered-accessible-instance", "accessible-continue")));
+
+    assertEquals(1, bot.accessibleStartCompletions.get());
+    assertFalse(db.<Serializable, Integer>getMap(ReplyFlow.ReplyFlowBuilder.STATES).containsKey(3005L));
   }
 
   @Test
@@ -403,7 +585,7 @@ public class TestReplyFlow {
     AbilityUtils.getReplyFlowKey(accessibleCallbackQuery(4001L, "unrelated-instance", "button"), db,
         db.<Serializable, Integer>getMap(ReplyFlow.ReplyFlowBuilder.STATES));
 
-    assertTrue(db.<String, Long>getMap("reply_flow_chat_instance_keys").isEmpty());
+    assertTrue(db.<String, Long>getMap(CALLBACK_CHAT_INSTANCE_MAP).isEmpty());
   }
 
   private Update inlineWidgetQuery(String chatInstance, String data) {
@@ -623,6 +805,11 @@ public class TestReplyFlow {
   public static class ReplyFlowBot extends AbilityBot {
     private final AtomicInteger chatFlowCompletions = new AtomicInteger();
     private final AtomicInteger inlineFlowCompletions = new AtomicInteger();
+    private final AtomicInteger siblingCompletions = new AtomicInteger();
+    private final AtomicInteger parentCallbackActions = new AtomicInteger();
+    private final AtomicInteger childCallbackActions = new AtomicInteger();
+    private final AtomicInteger resolverFlowCompletions = new AtomicInteger();
+    private final AtomicInteger accessibleStartCompletions = new AtomicInteger();
 
     private ReplyFlowBot(TelegramClient telegramClient, String botUsername, DBContext db) {
       super(telegramClient, botUsername, db);
@@ -692,6 +879,53 @@ public class TestReplyFlow {
           .onlyIf(update -> Flag.CALLBACK_QUERY.test(update) && "start".equals(update.getCallbackQuery().getData()))
           .next(Reply.of((unused, update) -> inlineFlowCompletions.incrementAndGet(),
               update -> Flag.CALLBACK_QUERY.test(update) && "continue".equals(update.getCallbackQuery().getData())))
+          .build();
+    }
+
+    public ReplyFlow siblingCallbackFlow() {
+      Reply first = Reply.of((unused, update) -> siblingCompletions.incrementAndGet(),
+          update -> Flag.CALLBACK_QUERY.test(update) && "continue".equals(update.getCallbackQuery().getData()));
+      Reply second = Reply.of((unused, update) -> siblingCompletions.incrementAndGet(),
+          update -> Flag.CALLBACK_QUERY.test(update) && "continue".equals(update.getCallbackQuery().getData()));
+      return ReplyFlow.builder(db, 301)
+          .action((unused, update) -> {})
+          .onlyIf(update -> Flag.MESSAGE.test(update) && "sibling-start".equals(update.getMessage().getText()))
+          .next(first)
+          .next(second)
+          .build();
+    }
+
+    public ReplyFlow parentChildCallbackFlow() {
+      ReplyFlow child = ReplyFlow.builder(db, 303)
+          .action((unused, update) -> childCallbackActions.incrementAndGet())
+          .onlyIf(update -> Flag.CALLBACK_QUERY.test(update) && "go".equals(update.getCallbackQuery().getData()))
+          .build();
+      return ReplyFlow.builder(db, 302)
+          .action((unused, update) -> parentCallbackActions.incrementAndGet())
+          .onlyIf(update -> Flag.CALLBACK_QUERY.test(update) && "go".equals(update.getCallbackQuery().getData()))
+          .next(child)
+          .build();
+    }
+
+    public ReplyFlow resolverCallbackFlow() {
+      return ReplyFlow.builder(db, 304)
+          .action((unused, update) -> {})
+          .onlyIf(update -> Flag.MESSAGE.test(update) && "resolver-start".equals(update.getMessage().getText()))
+          .callbackQueryChatIdResolver(update -> 3004L)
+          .next(Reply.of((unused, update) -> resolverFlowCompletions.incrementAndGet(),
+              update -> Flag.CALLBACK_QUERY.test(update)
+                  && "resolver-continue".equals(update.getCallbackQuery().getData())))
+          .build();
+    }
+
+    public ReplyFlow accessibleStartCallbackFlow() {
+      return ReplyFlow.builder(db, 305)
+          .action((unused, update) -> {})
+          .onlyIf(update -> Flag.CALLBACK_QUERY.test(update)
+              && "accessible-start".equals(update.getCallbackQuery().getData()))
+          .next(Reply.of((unused, update) -> accessibleStartCompletions.incrementAndGet(),
+              update -> Flag.CALLBACK_QUERY.test(update)
+                  && "accessible-continue".equals(update.getCallbackQuery().getData())))
           .build();
     }
 
