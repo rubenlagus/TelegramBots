@@ -73,6 +73,16 @@ public class TestEditMessageText {
     }
 
     @Test
+    public void testEditInlineMessageRejectsRemoteMediaInRichMessageHtml() {
+        EditMessageText method = EditMessageText.builder()
+                .inlineMessageId("inline_123")
+                .richMessage(InputRichMessage.builder().html("<img src=\"https://example.com/photo.jpg\">").build())
+                .build();
+
+        assertThrows(TelegramApiValidationException.class, method::validate);
+    }
+
+    @Test
     public void testEditMessageTextWithInlineMessageIdNoChatIdRequired() {
         EditMessageText method = EditMessageText.builder()
                 .inlineMessageId("inline_123")

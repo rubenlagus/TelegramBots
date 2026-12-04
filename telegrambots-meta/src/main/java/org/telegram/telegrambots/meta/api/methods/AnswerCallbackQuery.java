@@ -17,7 +17,7 @@ import org.telegram.telegrambots.meta.api.methods.botapimethods.BotApiMethodBool
 /**
  * @author Ruben Bermudez
  * @version 1.0
- * Use this method to send answers to callback queries sent from inline keyboards. The answer
+ * Use this method to send answers to callback queries sent from inline keyboards or rich messages. The answer
  * will be displayed to the user as a notification at the top of the chat screen or as an alert. On
  * success, True is returned.
  *

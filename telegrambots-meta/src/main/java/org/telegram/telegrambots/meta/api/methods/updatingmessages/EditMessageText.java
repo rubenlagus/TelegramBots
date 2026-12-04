@@ -15,6 +15,7 @@ import org.telegram.telegrambots.meta.api.methods.ParseMode;
 import org.telegram.telegrambots.meta.api.methods.botapimethods.BotApiMethodSerializable;
 import org.telegram.telegrambots.meta.api.objects.LinkPreviewOptions;
 import org.telegram.telegrambots.meta.api.objects.richtext.InputRichMessage;
+import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockValidation;
 import org.telegram.telegrambots.meta.api.objects.MessageEntity;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiRequestException;
@@ -189,6 +190,9 @@ public class EditMessageText extends BotApiMethodSerializable {
         }
         if (richMessage != null) {
             richMessage.validate();
+            if (inlineMessageId != null) {
+                InputRichBlockValidation.validateNoUploadsFromMethod(richMessage, this);
+            }
         }
         if (text != null && text.isEmpty()) {
             throw new TelegramApiValidationException("Text parameter can't be empty", this);

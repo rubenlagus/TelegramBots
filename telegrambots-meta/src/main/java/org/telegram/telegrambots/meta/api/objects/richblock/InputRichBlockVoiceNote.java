@@ -13,6 +13,7 @@ import lombok.ToString;
 import lombok.experimental.SuperBuilder;
 import lombok.extern.jackson.Jacksonized;
 import org.telegram.telegrambots.meta.api.objects.media.InputMediaVoiceNote;
+import org.telegram.telegrambots.meta.exceptions.TelegramApiValidationException;
 
 /**
  * @author Ruben Bermudez
@@ -30,6 +31,7 @@ import org.telegram.telegrambots.meta.api.objects.media.InputMediaVoiceNote;
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class InputRichBlockVoiceNote implements InputRichBlock {
+    private static final long serialVersionUID = 7999685568307486990L;
     public static final String TYPE = "voice_note";
     private static final String TYPE_FIELD = "type";
     private static final String VOICE_NOTE_FIELD = "voice_note";
@@ -53,4 +55,10 @@ public class InputRichBlockVoiceNote implements InputRichBlock {
      */
     @JsonProperty(CAPTION_FIELD)
     private RichBlockCaption caption;
+
+    @Override
+    public void validate() throws TelegramApiValidationException {
+        InputRichBlockValidation.validateMedia(voiceNote, this);
+        InputRichBlockValidation.validateCaption(caption, this);
+    }
 }

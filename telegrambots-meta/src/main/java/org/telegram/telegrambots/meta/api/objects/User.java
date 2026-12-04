@@ -13,6 +13,7 @@ import lombok.ToString;
 import lombok.experimental.SuperBuilder;
 import lombok.extern.jackson.Jacksonized;
 import org.telegram.telegrambots.meta.api.interfaces.BotApiObject;
+import org.telegram.telegrambots.meta.api.methods.GetMeFullInfo;
 
 /**
  * This object represents a Telegram user or bot.
@@ -167,4 +168,266 @@ public class User implements BotApiObject {
      */
     @JsonProperty(SUPPORTS_JOIN_REQUEST_QUERIES_FIELD)
     private Boolean supportsJoinRequestQueries;
+
+    /**
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     */
+    @Deprecated
+    public Boolean getCanJoinGroups() {
+        return canJoinGroups;
+    }
+
+    /**
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     */
+    @Deprecated
+    public void setCanJoinGroups(Boolean canJoinGroups) {
+        this.canJoinGroups = canJoinGroups;
+    }
+
+    /**
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     */
+    @Deprecated
+    public Boolean getCanReadAllGroupMessages() {
+        return canReadAllGroupMessages;
+    }
+
+    /**
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     */
+    @Deprecated
+    public void setCanReadAllGroupMessages(Boolean canReadAllGroupMessages) {
+        this.canReadAllGroupMessages = canReadAllGroupMessages;
+    }
+
+    /**
+     * @deprecated Bot settings are available on {@link BotFullInfo#getSupportsInlineQueries()}. Use {@link GetMeFullInfo} to retrieve them.
+     */
+    @Deprecated
+    public Boolean getSupportInlineQueries() {
+        return supportInlineQueries;
+    }
+
+    /**
+     * @deprecated Bot settings are available on {@link BotFullInfo#getSupportsInlineQueries()}. Use {@link GetMeFullInfo} to retrieve them.
+     */
+    @Deprecated
+    public void setSupportInlineQueries(Boolean supportInlineQueries) {
+        this.supportInlineQueries = supportInlineQueries;
+    }
+
+    /**
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     */
+    @Deprecated
+    public Boolean getCanConnectToBusiness() {
+        return canConnectToBusiness;
+    }
+
+    /**
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     */
+    @Deprecated
+    public void setCanConnectToBusiness(Boolean canConnectToBusiness) {
+        this.canConnectToBusiness = canConnectToBusiness;
+    }
+
+    /**
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     */
+    @Deprecated
+    public Boolean getHasMainWebApp() {
+        return hasMainWebApp;
+    }
+
+    /**
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     */
+    @Deprecated
+    public void setHasMainWebApp(Boolean hasMainWebApp) {
+        this.hasMainWebApp = hasMainWebApp;
+    }
+
+    /**
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     */
+    @Deprecated
+    public Boolean getHasTopicsEnabled() {
+        return hasTopicsEnabled;
+    }
+
+    /**
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     */
+    @Deprecated
+    public void setHasTopicsEnabled(Boolean hasTopicsEnabled) {
+        this.hasTopicsEnabled = hasTopicsEnabled;
+    }
+
+    /**
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     */
+    @Deprecated
+    public Boolean getAllowsUsersToCreateTopics() {
+        return allowsUsersToCreateTopics;
+    }
+
+    /**
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     */
+    @Deprecated
+    public void setAllowsUsersToCreateTopics(Boolean allowsUsersToCreateTopics) {
+        this.allowsUsersToCreateTopics = allowsUsersToCreateTopics;
+    }
+
+    /**
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     */
+    @Deprecated
+    public Boolean getCanManageBots() {
+        return canManageBots;
+    }
+
+    /**
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     */
+    @Deprecated
+    public void setCanManageBots(Boolean canManageBots) {
+        this.canManageBots = canManageBots;
+    }
+
+    /**
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     */
+    @Deprecated
+    public Boolean getSupportsGuestQueries() {
+        return supportsGuestQueries;
+    }
+
+    /**
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     */
+    @Deprecated
+    public void setSupportsGuestQueries(Boolean supportsGuestQueries) {
+        this.supportsGuestQueries = supportsGuestQueries;
+    }
+
+    /**
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     */
+    @Deprecated
+    public Boolean getSupportsJoinRequestQueries() {
+        return supportsJoinRequestQueries;
+    }
+
+    /**
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     */
+    @Deprecated
+    public void setSupportsJoinRequestQueries(Boolean supportsJoinRequestQueries) {
+        this.supportsJoinRequestQueries = supportsJoinRequestQueries;
+    }
+
+    public static abstract class UserBuilder<C extends User, B extends UserBuilder<C, B>> {
+        /**
+         * @deprecated Bot settings are available through the {@link BotFullInfo} builder.
+         */
+        @Deprecated
+        @JsonProperty(CAN_JOIN_GROUPS_FIELD)
+        public B canJoinGroups(Boolean canJoinGroups) {
+            this.canJoinGroups = canJoinGroups;
+            return self();
+        }
+
+        /**
+         * @deprecated Bot settings are available through the {@link BotFullInfo} builder.
+         */
+        @Deprecated
+        @JsonProperty(CAN_READ_ALL_GROUP_MESSAGES_FIELD)
+        public B canReadAllGroupMessages(Boolean canReadAllGroupMessages) {
+            this.canReadAllGroupMessages = canReadAllGroupMessages;
+            return self();
+        }
+
+        /**
+         * @deprecated Bot settings are available through the {@link BotFullInfo} builder.
+         */
+        @Deprecated
+        @JsonProperty(SUPPORT_INLINE_QUERIES_FIELD)
+        public B supportInlineQueries(Boolean supportInlineQueries) {
+            this.supportInlineQueries = supportInlineQueries;
+            return self();
+        }
+
+        /**
+         * @deprecated Bot settings are available through the {@link BotFullInfo} builder.
+         */
+        @Deprecated
+        @JsonProperty(CAN_CONNECT_TO_BUSINESS_FIELD)
+        public B canConnectToBusiness(Boolean canConnectToBusiness) {
+            this.canConnectToBusiness = canConnectToBusiness;
+            return self();
+        }
+
+        /**
+         * @deprecated Bot settings are available through the {@link BotFullInfo} builder.
+         */
+        @Deprecated
+        @JsonProperty(HAS_MAIN_WEB_APP_FIELD)
+        public B hasMainWebApp(Boolean hasMainWebApp) {
+            this.hasMainWebApp = hasMainWebApp;
+            return self();
+        }
+
+        /**
+         * @deprecated Bot settings are available through the {@link BotFullInfo} builder.
+         */
+        @Deprecated
+        @JsonProperty(HAS_TOPICS_ENABLED_FIELD)
+        public B hasTopicsEnabled(Boolean hasTopicsEnabled) {
+            this.hasTopicsEnabled = hasTopicsEnabled;
+            return self();
+        }
+
+        /**
+         * @deprecated Bot settings are available through the {@link BotFullInfo} builder.
+         */
+        @Deprecated
+        @JsonProperty(ALLOWS_USERS_TO_CREATE_TOPICS_FIELD)
+        public B allowsUsersToCreateTopics(Boolean allowsUsersToCreateTopics) {
+            this.allowsUsersToCreateTopics = allowsUsersToCreateTopics;
+            return self();
+        }
+
+        /**
+         * @deprecated Bot settings are available through the {@link BotFullInfo} builder.
+         */
+        @Deprecated
+        @JsonProperty(CAN_MANAGE_BOTS_FIELD)
+        public B canManageBots(Boolean canManageBots) {
+            this.canManageBots = canManageBots;
+            return self();
+        }
+
+        /**
+         * @deprecated Bot settings are available through the {@link BotFullInfo} builder.
+         */
+        @Deprecated
+        @JsonProperty(SUPPORTS_GUEST_QUERIES_FIELD)
+        public B supportsGuestQueries(Boolean supportsGuestQueries) {
+            this.supportsGuestQueries = supportsGuestQueries;
+            return self();
+        }
+
+        /**
+         * @deprecated Bot settings are available through the {@link BotFullInfo} builder.
+         */
+        @Deprecated
+        @JsonProperty(SUPPORTS_JOIN_REQUEST_QUERIES_FIELD)
+        public B supportsJoinRequestQueries(Boolean supportsJoinRequestQueries) {
+            this.supportsJoinRequestQueries = supportsJoinRequestQueries;
+            return self();
+        }
+    }
 }
