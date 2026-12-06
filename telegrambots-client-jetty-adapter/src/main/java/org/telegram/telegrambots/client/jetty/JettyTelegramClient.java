@@ -60,6 +60,7 @@ import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockBlockQ
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockCollage;
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockDetails;
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockDocument;
+import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockExpandableBlockQuotation;
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockList;
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockListItem;
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockPhoto;
@@ -1116,6 +1117,8 @@ public class JettyTelegramClient extends AbstractTelegramClient {
             } else if (block instanceof InputRichBlockDocument document) {
                 media.add(document.getDocument());
             } else if (block instanceof InputRichBlockBlockQuotation quotation) {
+                media.addAll(extractMedia(quotation.getBlocks()));
+            } else if (block instanceof InputRichBlockExpandableBlockQuotation quotation) {
                 media.addAll(extractMedia(quotation.getBlocks()));
             } else if (block instanceof InputRichBlockCollage collage) {
                 media.addAll(extractMedia(collage.getBlocks()));

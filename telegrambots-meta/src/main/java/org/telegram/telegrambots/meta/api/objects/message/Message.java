@@ -676,7 +676,8 @@ public class Message implements MaybeInaccessibleMessage {
      * Optional.
      * Service message: the user allowed the bot to write messages after adding it to the attachment or side menu,
      * launching a Web App from a link, or accepting an explicit request from a Web App sent by the method
-     * requestWriteAccess
+     * requestWriteAccess, or was invited to the private chat with the bot by its owner. The inviter is present
+     * when the user was invited by the owner.
      */
     @JsonProperty(WRITE_ACCESS_ALLOWED_FIELD)
     private WriteAccessAllowed writeAccessAllowed;

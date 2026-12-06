@@ -15,11 +15,17 @@ import lombok.extern.jackson.Jacksonized;
 import org.telegram.telegrambots.meta.api.interfaces.BotApiObject;
 import org.telegram.telegrambots.meta.api.interfaces.Validable;
 import org.telegram.telegrambots.meta.api.objects.LoginUrl;
+import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockValidation;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.CopyTextButton;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.DisabledButton;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.SwitchInlineQueryChosenChat;
 import org.telegram.telegrambots.meta.api.objects.webapp.WebAppInfo;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiValidationException;
+
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 /**
  * @author Ruben Bermudez
@@ -146,8 +152,40 @@ public class RichMessageButton implements Validable, BotApiObject {
 
     @Override
     public void validate() throws TelegramApiValidationException {
+        InputRichBlockValidation.validateButtonText(text, this);
+        int actionCount = 0;
+        actionCount += url == null ? 0 : 1;
+        actionCount += callbackData == null ? 0 : 1;
+        actionCount += webApp == null ? 0 : 1;
+        actionCount += loginUrl == null ? 0 : 1;
+        actionCount += switchInlineQuery == null ? 0 : 1;
+        actionCount += switchInlineQueryCurrentChat == null ? 0 : 1;
+        actionCount += switchInlineQueryChosenChat == null ? 0 : 1;
+        actionCount += copyText == null ? 0 : 1;
+        actionCount += disabled == null ? 0 : 1;
+        if (actionCount != 1) {
+            throw new TelegramApiValidationException("Exactly one button action must be provided", this);
+        }
+        if (callbackData != null) {
+            int callbackDataBytes = callbackData.getBytes(StandardCharsets.UTF_8).length;
+            if (callbackDataBytes < 1 || callbackDataBytes > 64) {
+                throw new TelegramApiValidationException("Callback data must contain 1-64 bytes", this);
+            }
+        }
+        if (style != null && !List.of("danger", "success", "primary", "link").contains(style)) {
+            throw new TelegramApiValidationException("Button style must be one of danger, success, primary or link", this);
+        }
+        if ("link".equals(style) && callbackData == null) {
+            throw new TelegramApiValidationException("Link style is only allowed for callback buttons", this);
+        }
+        if (url != null && !isSupportedUrl(url)) {
+            throw new TelegramApiValidationException("Button URL must be an HTTP, HTTPS or tg:// URL", this);
+        }
         if (loginUrl != null) {
             loginUrl.validate();
+            if (loginUrl.getBotUsername() != null) {
+                throw new TelegramApiValidationException("Login URL bot_username is not supported for rich message buttons", this);
+            }
         }
         if (webApp != null) {
             webApp.validate();
@@ -157,6 +195,23 @@ public class RichMessageButton implements Validable, BotApiObject {
         }
         if (copyText != null) {
             copyText.validate();
+        }
+    }
+
+    private boolean isSupportedUrl(String value) {
+        if (value.isEmpty()) {
+            return false;
+        }
+        try {
+            URI uri = new URI(value);
+            String scheme = uri.getScheme();
+            if (scheme == null || !("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)
+                    || "tg".equalsIgnoreCase(scheme))) {
+                return false;
+            }
+            return !("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) || uri.getHost() != null;
+        } catch (URISyntaxException e) {
+            return false;
         }
     }
 }

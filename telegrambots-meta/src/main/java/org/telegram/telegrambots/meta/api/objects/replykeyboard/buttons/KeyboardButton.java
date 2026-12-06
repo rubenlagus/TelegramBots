@@ -131,7 +131,8 @@ public class KeyboardButton implements Validable, BotApiObject {
     /**
      * Optional.
      * If specified, pressing the button will ask the user to create and share a bot that will be managed by the current bot.
-     * Available for bots that enabled management of other bots in the @BotFather Mini App.
+     * Available for bots that enabled management of other bots in the @BotFather Mini App or using the
+     * {@code can_manage_bots} parameter of {@code setMySettings}.
      * Available in private chats only.
      */
     @JsonProperty(REQUEST_MANAGED_BOT_FIELD)

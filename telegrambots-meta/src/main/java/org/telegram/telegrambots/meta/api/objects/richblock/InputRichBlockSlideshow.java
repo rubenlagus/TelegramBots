@@ -12,6 +12,7 @@ import lombok.Setter;
 import lombok.ToString;
 import lombok.experimental.SuperBuilder;
 import lombok.extern.jackson.Jacksonized;
+import org.telegram.telegrambots.meta.exceptions.TelegramApiValidationException;
 
 import java.util.List;
 
@@ -31,6 +32,7 @@ import java.util.List;
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class InputRichBlockSlideshow implements InputRichBlock {
+    private static final long serialVersionUID = 6760481106338826067L;
     public static final String TYPE = "slideshow";
     private static final String TYPE_FIELD = "type";
     private static final String BLOCKS_FIELD = "blocks";
@@ -54,4 +56,10 @@ public class InputRichBlockSlideshow implements InputRichBlock {
      */
     @JsonProperty(CAPTION_FIELD)
     private RichBlockCaption caption;
+
+    @Override
+    public void validate() throws TelegramApiValidationException {
+        InputRichBlockValidation.validateBlocks(blocks, this);
+        InputRichBlockValidation.validateCaption(caption, this);
+    }
 }

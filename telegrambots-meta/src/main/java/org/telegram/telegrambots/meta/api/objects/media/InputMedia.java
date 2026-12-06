@@ -61,6 +61,7 @@ import java.util.List;
         @JsonSubTypes.Type(value = InputMediaVoiceNote.class, name = "voice_note")
 })
 public abstract class InputMedia implements Validable, BotApiObject, InputPollMedia, InputPollOptionMedia {
+    private static final long serialVersionUID = -5296417343662797815L;
     public static final String TYPE_FIELD = "type";
     public static final String MEDIA_FIELD = "media";
     public static final String CAPTION_FIELD = "caption";
@@ -156,6 +157,20 @@ public abstract class InputMedia implements Validable, BotApiObject, InputPollMe
 
     @Override
     public void validate() throws TelegramApiValidationException {
+        validateMediaReference();
+        if (parseMode != null && (captionEntities != null && !captionEntities.isEmpty())) {
+            throw new TelegramApiValidationException("Parse mode can't be enabled if Entities are provided", this);
+        }
+    }
+
+    /**
+     * Validates the media reference without checking caption options that are ignored by rich blocks.
+     */
+    public void validateForRichBlock() throws TelegramApiValidationException {
+        validateMediaReference();
+    }
+
+    protected void validateMediaReference() throws TelegramApiValidationException {
         if (isNewMedia) {
             if (mediaName == null || mediaName.isEmpty()) {
                 throw new TelegramApiValidationException("Media name can't be empty", this);
@@ -163,11 +178,8 @@ public abstract class InputMedia implements Validable, BotApiObject, InputPollMe
             if (newMediaFile == null && newMediaStream == null) {
                 throw new TelegramApiValidationException("Media can't be empty", this);
             }
-        } else if (media.isEmpty()) {
+        } else if (media == null || media.isEmpty()) {
             throw new TelegramApiValidationException("Media can't be empty", this);
-        }
-        if (parseMode != null && (captionEntities != null && !captionEntities.isEmpty())) {
-            throw new TelegramApiValidationException("Parse mode can't be enabled if Entities are provided", this);
         }
     }
 

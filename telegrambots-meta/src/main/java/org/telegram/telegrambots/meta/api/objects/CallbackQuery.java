@@ -11,11 +11,10 @@ import org.telegram.telegrambots.meta.api.interfaces.BotApiObject;
 import org.telegram.telegrambots.meta.api.objects.message.MaybeInaccessibleMessage;
 
 /**
- * This object represents an incoming callback query from a
- * callback button in an inline keyboard.
- * If the button that originated the query was attached to a message sent by the bot,
- * the field message will be present. If the button was attached to a message sent via the bot
- * (in inline mode), the field inline_message_id will be present.
+ * This object represents an incoming callback query from a callback button in an inline keyboard or rich message.
+ * For buttons in messages sent by the bot, {@code callback_query_mode} configured with {@code setMySettings} determines
+ * whether {@code message} or {@code inline_message_id} is used. Buttons in messages sent via the bot in inline mode
+ * are identified by {@code inline_message_id}.
  * @apiNote  Exactly one of the fields data or game_short_name will be present.
  * @apiNote   After the user presses an inline button, Telegram clients will display a progress bar
  * until you call answerCallbackQuery. It is, therefore, necessary to react by
@@ -52,7 +51,8 @@ public class CallbackQuery implements BotApiObject {
     private User from;
     /**
      * Optional.
-     * Message sent by the bot with the callback button that originated the query
+     * Message sent by the bot with the callback button that originated the query. Depending on
+     * {@code callback_query_mode}, this can contain an inaccessible message or be replaced by {@code inline_message_id}.
      *
      * @apiNote  The message content and message date will not be available if the message is too old
      */
@@ -60,7 +60,8 @@ public class CallbackQuery implements BotApiObject {
     private MaybeInaccessibleMessage message;
     /**
      * Optional.
-     * Identifier of the message sent via the bot in inline mode, that originated the query
+     * Identifier of the message sent via the bot in inline mode that originated the query. For messages sent by the bot,
+     * it may also be used instead of {@code message} according to {@code callback_query_mode}.
      */
     @JsonProperty(INLINE_MESSAGE_ID_FIELD)
     private String inlineMessageId;

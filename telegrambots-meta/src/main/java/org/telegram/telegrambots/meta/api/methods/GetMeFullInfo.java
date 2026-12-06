@@ -1,0 +1,35 @@
+package org.telegram.telegrambots.meta.api.methods;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.Setter;
+import lombok.ToString;
+import org.telegram.telegrambots.meta.api.methods.botapimethods.BotApiMethod;
+import org.telegram.telegrambots.meta.api.objects.BotFullInfo;
+import org.telegram.telegrambots.meta.exceptions.TelegramApiRequestException;
+
+/**
+ * Returns full information about the bot.
+ */
+@EqualsAndHashCode(callSuper = false)
+@Getter
+@Setter
+@ToString
+@AllArgsConstructor
+@Builder
+@SuppressWarnings("removal")
+public class GetMeFullInfo extends BotApiMethod<BotFullInfo> {
+    public static final String PATH = GetMe.PATH;
+
+    @Override
+    public String getMethod() {
+        return PATH;
+    }
+
+    @Override
+    public BotFullInfo deserializeResponse(String answer) throws TelegramApiRequestException {
+        return deserializeResponse(answer, BotFullInfo.class);
+    }
+}
