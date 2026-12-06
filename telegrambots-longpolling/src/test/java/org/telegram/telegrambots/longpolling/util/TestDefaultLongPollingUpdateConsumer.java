@@ -3,6 +3,7 @@ package org.telegram.telegrambots.longpolling.util;
 import org.junit.jupiter.api.Test;
 import org.telegram.telegrambots.meta.api.objects.Update;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -137,10 +138,7 @@ public class TestDefaultLongPollingUpdateConsumer {
         DefaultLongPollingUpdateConsumer blockingConsumer = new DefaultLongPollingUpdateConsumer() {
             @Override
             public void consume(Update update) {
-                try {
-                    blockingLatch.await();
-                } catch (InterruptedException ignored) {
-                }
+                awaitLatch(blockingLatch);
             }
         };
 
@@ -162,5 +160,120 @@ public class TestDefaultLongPollingUpdateConsumer {
         blockingLatch.countDown();
         blockingConsumer.close();
         consumer2.close();
+    }
+
+    @Test
+    public void testUpdatesProcessedOnDaemonThread() throws Exception {
+        AtomicReference<Thread> processingThread = new AtomicReference<>();
+        CountDownLatch latch = new CountDownLatch(1);
+
+        DefaultLongPollingUpdateConsumer consumer = new DefaultLongPollingUpdateConsumer() {
+            @Override
+            public void consume(Update update) {
+                processingThread.set(Thread.currentThread());
+                latch.countDown();
+            }
+        };
+
+        Update update = new Update();
+        update.setUpdateId(1);
+        consumer.consume(List.of(update));
+
+        assertTrue(latch.await(5, TimeUnit.SECONDS));
+        assertTrue(processingThread.get().isDaemon(), "The executor thread must not prevent JVM shutdown");
+
+        consumer.close();
+    }
+
+    @Test
+    public void testBoundedQueueBackpressuresProducer() throws Exception {
+        CountDownLatch firstStarted = new CountDownLatch(1);
+        CountDownLatch releaseFirst = new CountDownLatch(1);
+        List<Integer> processed = new CopyOnWriteArrayList<>();
+
+        DefaultLongPollingUpdateConsumer consumer = new DefaultLongPollingUpdateConsumer(1) {
+            @Override
+            public void consume(Update update) {
+                if (update.getUpdateId() == 1) {
+                    firstStarted.countDown();
+                    awaitLatch(releaseFirst);
+                }
+                processed.add(update.getUpdateId());
+            }
+        };
+
+        Thread producer = new Thread(() -> consumer.consume(updates()));
+        producer.setDaemon(true);
+        producer.start();
+
+        assertTrue(firstStarted.await(5, TimeUnit.SECONDS));
+        producer.join(300);
+        assertTrue(producer.isAlive(),
+                "consume() must block when the queue is full instead of dropping or running updates");
+
+        releaseFirst.countDown();
+        producer.join(5000);
+        assertFalse(producer.isAlive());
+        assertEquals(List.of(1, 2, 3, 4, 5), processed);
+
+        consumer.close();
+    }
+
+    @Test
+    public void testCloseUnblocksProducerWaitingForQueueRoom() throws Exception {
+        CountDownLatch firstStarted = new CountDownLatch(1);
+        CountDownLatch releaseFirst = new CountDownLatch(1);
+
+        DefaultLongPollingUpdateConsumer consumer = new DefaultLongPollingUpdateConsumer(1) {
+            @Override
+            public void consume(Update update) {
+                if (update.getUpdateId() == 1) {
+                    firstStarted.countDown();
+                    awaitLatch(releaseFirst);
+                }
+            }
+        };
+
+        Thread producer = new Thread(() -> consumer.consume(updates()));
+        producer.setDaemon(true);
+        producer.start();
+
+        assertTrue(firstStarted.await(5, TimeUnit.SECONDS));
+        producer.join(300);
+        assertTrue(producer.isAlive(), "consume() should be waiting for room in the queue");
+
+        consumer.close();
+        releaseFirst.countDown();
+
+        producer.join(5000);
+        assertFalse(producer.isAlive(), "close() must not leave the producer blocked forever");
+    }
+
+    private static List<Update> updates() {
+        List<Update> updates = new ArrayList<>();
+        for (int updateId : new int[]{1, 2, 3, 4, 5}) {
+            Update update = new Update();
+            update.setUpdateId(updateId);
+            updates.add(update);
+        }
+        return updates;
+    }
+
+    /**
+     * Blocks the calling thread until the latch is released.
+     * <p>
+     * Used from {@link #consume(Update)} implementations, which cannot declare checked exceptions,
+     * so an interrupt is converted into an unchecked one.
+     * </p>
+     */
+    private static void awaitLatch(CountDownLatch latch) {
+        try {
+            if (!latch.await(5, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Latch was not released within 5 seconds");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while waiting for latch", e);
+        }
     }
 }

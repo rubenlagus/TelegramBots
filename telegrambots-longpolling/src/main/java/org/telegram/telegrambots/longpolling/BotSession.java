@@ -111,13 +111,17 @@ public class BotSession implements AutoCloseable {
                 backOff.reset();
                 // Handle updates
                 if (!updates.isEmpty()) {
-                    updates.removeIf(x -> x.getUpdateId() <= lastReceivedUpdate.get());
-                    log.debug("{} updates left after filter by last received {}", updates.size(), lastReceivedUpdate.get());
-                    lastReceivedUpdate.set(updates.parallelStream()
-                            .mapToInt(Update::getUpdateId)
-                            .max()
-                            .orElse( lastReceivedUpdate.get()));
-                    log.debug("New value for last received: {}", lastReceivedUpdate.get());
+                    int lastId = lastReceivedUpdate.get();
+                    updates.removeIf(update -> update.getUpdateId() <= lastId);
+                    log.debug("{} updates left after filter by last received {}", updates.size(), lastId);
+
+                    int maxUpdateId = lastId;
+                    for (Update update : updates) {
+                        maxUpdateId = Math.max(maxUpdateId, update.getUpdateId());
+                    }
+
+                    lastReceivedUpdate.set(maxUpdateId);
+                    log.debug("New value for last received: {}", maxUpdateId);
                     updatesConsumer.consume(updates);
                 }
             } catch (TelegramApiErrorResponseException e) {
