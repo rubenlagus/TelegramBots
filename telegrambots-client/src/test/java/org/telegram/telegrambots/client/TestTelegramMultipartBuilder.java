@@ -1,6 +1,7 @@
 package org.telegram.telegrambots.client;
 
 import okhttp3.MultipartBody;
+import okhttp3.RequestBody;
 import okio.Buffer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -11,12 +12,17 @@ import org.telegram.telegrambots.meta.api.objects.media.InputMediaLivePhoto;
 import org.telegram.telegrambots.meta.api.objects.stickers.InputSticker;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
+import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
@@ -142,6 +148,46 @@ public class TestTelegramMultipartBuilder {
     }
 
     @Test
+    public void testAddInputFileAsStreamIsNotReadIntoMemory() throws IOException {
+        AtomicBoolean streamClosed = new AtomicBoolean(false);
+        InputStream stream = trackingStream("streamed content".getBytes(StandardCharsets.UTF_8), streamClosed);
+        InputFile inputFile = new InputFile(stream, "test_file.txt");
+
+        MultipartBody result = multipartBuilder.addInputFile("testField", inputFile, false).build();
+
+        RequestBody partBody = result.part(0).body();
+        assertTrue(partBody.isOneShot(), "Streaming body must be one-shot, the stream can be read only once");
+        assertEquals(-1L, partBody.contentLength(), "Stream length is unknown, so chunked encoding is used");
+        assertFalse(streamClosed.get(), "The stream must not be consumed while building the multipart body");
+
+        Buffer buffer = new Buffer();
+        partBody.writeTo(buffer);
+
+        assertEquals("streamed content", buffer.readUtf8());
+        assertTrue(streamClosed.get(), "The stream must be closed after the body has been written");
+    }
+
+    @Test
+    public void testAddInputMediaAsStreamIsNotReadIntoMemory() throws IOException {
+        AtomicBoolean streamClosed = new AtomicBoolean(false);
+        InputStream stream = trackingStream("streamed media".getBytes(StandardCharsets.UTF_8), streamClosed);
+        InputMediaDocument inputMedia = new InputMediaDocument(stream, "test_file.txt");
+
+        MultipartBody result = multipartBuilder.addMedia(inputMedia).build();
+
+        RequestBody partBody = result.part(0).body();
+        assertTrue(partBody.isOneShot(), "Streaming body must be one-shot, the stream can be read only once");
+        assertEquals(-1L, partBody.contentLength(), "Stream length is unknown, so chunked encoding is used");
+        assertFalse(streamClosed.get(), "The stream must not be consumed while building the multipart body");
+
+        Buffer buffer = new Buffer();
+        partBody.writeTo(buffer);
+
+        assertEquals("streamed media", buffer.readUtf8());
+        assertTrue(streamClosed.get(), "The stream must be closed after the body has been written");
+    }
+
+    @Test
     public void testAddStickerSet() {
         try {
             ClassLoader classLoader = getClass().getClassLoader();
@@ -176,5 +222,15 @@ public class TestTelegramMultipartBuilder {
         } catch (Exception e) {
             fail(e);
         }
+    }
+
+    private static InputStream trackingStream(byte[] content, AtomicBoolean streamClosed) {
+        return new ByteArrayInputStream(content) {
+            @Override
+            public void close() throws IOException {
+                streamClosed.set(true);
+                super.close();
+            }
+        };
     }
 }

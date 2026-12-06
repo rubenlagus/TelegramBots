@@ -1,8 +1,12 @@
 package org.telegram.telegrambots.client;
 
+import lombok.NonNull;
 import okhttp3.MediaType;
 import okhttp3.MultipartBody;
 import okhttp3.RequestBody;
+import okio.BufferedSink;
+import okio.Okio;
+import okio.Source;
 import org.telegram.telegrambots.meta.api.objects.InputFile;
 import org.telegram.telegrambots.meta.api.objects.media.InputMedia;
 import org.telegram.telegrambots.meta.api.objects.media.paid.InputPaidMedia;
@@ -11,9 +15,12 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.List;
 
 public class TelegramMultipartBuilder {
+    private static final MediaType OCTET_STREAM = MediaType.parse("application/octet-stream");
+
     public final MultipartBody.Builder internalBuilder = new MultipartBody.Builder().setType(MultipartBody.FORM);
     private final JsonMapper mapper;
 
@@ -79,10 +86,9 @@ public class TelegramMultipartBuilder {
         if (file.isNew()) {
             RequestBody body = null;
             if (file.getNewMediaFile() != null) {
-                body = RequestBody.create(file.getNewMediaFile(), MediaType.parse("application/octet-stream"));
+                body = RequestBody.create(file.getNewMediaFile(), OCTET_STREAM);
             } else if (file.getNewMediaStream() != null) {
-                body = RequestBody.create(file.getNewMediaStream().readAllBytes(), MediaType.parse("application/octet-stream")
-                );
+                body = streamRequestBody(file.getNewMediaStream());
             }
             if (body != null) {
                 internalBuilder.addFormDataPart(file.getMediaName(), file.getMediaName(), body);
@@ -104,10 +110,9 @@ public class TelegramMultipartBuilder {
         if (media.isNewMedia()) {
             RequestBody body = null;
             if (media.getNewMediaFile() != null) {
-                body = RequestBody.create(media.getNewMediaFile(), MediaType.parse("application/octet-stream"));
+                body = RequestBody.create(media.getNewMediaFile(), OCTET_STREAM);
             } else if (media.getNewMediaStream() != null) {
-                body = RequestBody.create(media.getNewMediaStream().readAllBytes(), MediaType.parse("application/octet-stream")
-                );
+                body = streamRequestBody(media.getNewMediaStream());
             }
             if (body != null) {
                 internalBuilder.addFormDataPart(media.getMediaName(), media.getMediaName(), body);
@@ -125,10 +130,9 @@ public class TelegramMultipartBuilder {
         if (media.isNewMedia()) {
             RequestBody body = null;
             if (media.getNewMediaFile() != null) {
-                body = RequestBody.create(media.getNewMediaFile(), MediaType.parse("application/octet-stream"));
+                body = RequestBody.create(media.getNewMediaFile(), OCTET_STREAM);
             } else if (media.getNewMediaStream() != null) {
-                body = RequestBody.create(media.getNewMediaStream().readAllBytes(), MediaType.parse("application/octet-stream")
-                );
+                body = streamRequestBody(media.getNewMediaStream());
             }
             if (body != null) {
                 internalBuilder.addFormDataPart(media.getMediaName(), media.getMediaName(), body);
@@ -154,5 +158,37 @@ public class TelegramMultipartBuilder {
         addJsonPart(stickersField, stickers);
 
         return this;
+    }
+
+    /**
+     * Wraps a stream into a request body that is streamed while the request is being written
+     * instead of being read entirely into memory.
+     * <p>
+     * The body is one-shot because the underlying stream can only be consumed once. It is closed
+     * once the body has been written (or writing failed).
+     * </p>
+     *
+     * @param stream stream to send, it is closed by this request body
+     * @return request body streaming the given stream
+     */
+    private static RequestBody streamRequestBody(InputStream stream) {
+        return new RequestBody() {
+            @Override
+            public MediaType contentType() {
+                return OCTET_STREAM;
+            }
+
+            @Override
+            public boolean isOneShot() {
+                return true;
+            }
+
+            @Override
+            public void writeTo(@NonNull BufferedSink sink) throws IOException {
+                try (Source source = Okio.source(stream)) {
+                    sink.writeAll(source);
+                }
+            }
+        };
     }
 }
