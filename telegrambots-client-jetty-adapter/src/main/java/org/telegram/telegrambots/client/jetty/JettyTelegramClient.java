@@ -867,9 +867,12 @@ public class JettyTelegramClient extends AbstractTelegramClient {
             if (file == null) {
                 throw new TelegramApiException("Parameter file can not be null");
             }
+            if (file.getFilePath() == null || file.getFilePath().isEmpty()) {
+                throw new TelegramApiException("Parameter file path can not be null or empty");
+            }
 
             InputStreamResponseListener listener = new InputStreamResponseListener();
-            client.newRequest(file.getFileUrl(botToken)).send(listener);
+            client.newRequest(file.getFileUrl(telegramUrl, botToken)).send(listener);
             return CompletableFuture.completedFuture(listener.getInputStream());
         } catch (TelegramApiException e) {
             return CompletableFuture.failedFuture(e);

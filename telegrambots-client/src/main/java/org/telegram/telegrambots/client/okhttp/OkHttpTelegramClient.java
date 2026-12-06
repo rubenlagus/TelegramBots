@@ -859,8 +859,11 @@ public class OkHttpTelegramClient extends AbstractTelegramClient {
             if (file == null) {
                 throw new TelegramApiException("Parameter file can not be null");
             }
+            if (file.getFilePath() == null || file.getFilePath().isEmpty()) {
+                throw new TelegramApiException("Parameter file path can not be null or empty");
+            }
             Request request = new Request.Builder()
-                    .url(file.getFileUrl(botToken))
+                    .url(file.getFileUrl(telegramUrl, botToken))
                     .get()
                     .build();
 
