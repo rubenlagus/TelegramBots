@@ -12,6 +12,7 @@ import lombok.ToString;
 import lombok.experimental.SuperBuilder;
 import lombok.extern.jackson.Jacksonized;
 import org.telegram.telegrambots.meta.api.objects.richtext.RichText;
+import org.telegram.telegrambots.meta.exceptions.TelegramApiValidationException;
 
 /**
  * @author Ruben Bermudez
@@ -45,4 +46,9 @@ public class InputRichBlockThinking implements InputRichBlock {
     @JsonProperty(TEXT_FIELD)
     @NonNull
     private RichText text;
+
+    @Override
+    public void validate() throws TelegramApiValidationException {
+        InputRichBlockValidation.validateRichText(text, this);
+    }
 }

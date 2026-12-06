@@ -16,6 +16,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import static com.google.common.collect.Lists.newArrayList;
@@ -125,7 +126,8 @@ public class ReplyFlow extends Reply {
     }
 
     public ReplyFlowBuilder next(Reply nextReply) {
-      List<Predicate<Update>> statefulConditions = toStateful(nextReply.conditions());
+      List<Predicate<Update>> statefulConditions = toStateful(nextReply.conditions(),
+          () -> callbackQueryChatIdResolver);
       BiConsumer<BaseAbilityBot, Update> statefulAction = nextReply.action().andThen((unused, upd) -> {
         AbilityUtils.migrateReplyFlowKeyToMessageChat(upd, db, db.getMap(STATES));
         Serializable stateKey = stateKey(upd, id);
@@ -142,10 +144,9 @@ public class ReplyFlow extends Reply {
     }
 
     public ReplyFlowBuilder next(ReplyFlow nextReplyFlow) {
-      Function<Update, Long> resolver = callbackQueryChatIdResolver != null
-          ? callbackQueryChatIdResolver : nextReplyFlow.callbackQueryChatIdResolver;
       List<Predicate<Update>> statefulConditions = toStateful(nextReplyFlow.conditions(),
-          resolver);
+          () -> callbackQueryChatIdResolver != null
+              ? callbackQueryChatIdResolver : nextReplyFlow.callbackQueryChatIdResolver);
 
       ReplyFlow statefulReplyFlow = new ReplyFlow(statefulConditions, nextReplyFlow.action(), nextReplyFlow.nextReplies(),
           nextReplyFlow.name(), nextReplyFlow.callbackQueryChatIdResolver);
@@ -213,15 +214,15 @@ public class ReplyFlow extends Reply {
 
     @NotNull
     private List<Predicate<Update>> toStateful(List<Predicate<Update>> conditions) {
-      return toStateful(conditions, callbackQueryChatIdResolver);
+      return toStateful(conditions, () -> callbackQueryChatIdResolver);
     }
 
     @NotNull
     private List<Predicate<Update>> toStateful(List<Predicate<Update>> conditions,
-                                                Function<Update, Long> resolver) {
+                                                Supplier<Function<Update, Long>> resolverSupplier) {
       List<Predicate<Update>> statefulConditions = newArrayList(conditions);
       statefulConditions.add(0, upd -> {
-        Serializable stateKey = stateKey(upd, id, resolver);
+        Serializable stateKey = stateKey(upd, id, resolverSupplier.get());
         if (stateKey == null) {
           return false;
         }

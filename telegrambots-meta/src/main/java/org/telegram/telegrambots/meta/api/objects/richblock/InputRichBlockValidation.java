@@ -45,9 +45,12 @@ import java.util.regex.Pattern;
 
 public final class InputRichBlockValidation {
     private static final Pattern REMOTE_HTML_MEDIA = Pattern.compile(
-            "(?is)<(?:img|video|audio|source)\\b[^>]*\\bsrc\\s*=\\s*(['\\\"]?)(?:https?://|attach://)[^\\s>]*\\1");
+            "(?is)<(?:img|video|audio|source|tg-document)\\b[^>]*\\bsrc\\s*=\\s*(['\\\"]?)(?:https?://|attach://)[^\\s>]*\\1");
     private static final Pattern REMOTE_MARKDOWN_IMAGE = Pattern.compile(
             "(?is)!\\[[^]]*]\\(\\s*<?(?:https?://|attach://)");
+    private static final Pattern MARKDOWN_FENCED_CODE = Pattern.compile("(?s)(`{3,}|~{3,}).*?(?:\\1|\\z)");
+    private static final Pattern MARKDOWN_INLINE_CODE = Pattern.compile(
+            "(?s)(?<!`)(?<ticks>`++)(?!`).*?(?<!`)\\k<ticks>(?!`)");
     private InputRichBlockValidation() {
     }
 
@@ -190,11 +193,16 @@ public final class InputRichBlockValidation {
             }
         }
         validateNoUploads(richMessage.getBlocks(), parent);
+        String markdown = richMessage.getMarkdown() == null ? null : stripMarkdownCode(richMessage.getMarkdown());
         if ((richMessage.getHtml() != null && REMOTE_HTML_MEDIA.matcher(richMessage.getHtml()).find())
-                || (richMessage.getMarkdown() != null
-                && REMOTE_MARKDOWN_IMAGE.matcher(richMessage.getMarkdown()).find())) {
+                || (markdown != null && (REMOTE_HTML_MEDIA.matcher(markdown).find()
+                || REMOTE_MARKDOWN_IMAGE.matcher(markdown).find()))) {
             throw new TelegramApiValidationException("Inline rich messages cannot upload media", parent);
         }
+    }
+
+    private static String stripMarkdownCode(String markdown) {
+        return MARKDOWN_INLINE_CODE.matcher(MARKDOWN_FENCED_CODE.matcher(markdown).replaceAll("")).replaceAll("");
     }
 
     public static void validateNoUploadsFromMethod(InputRichMessage richMessage, PartialBotApiMethod<?> parent)
