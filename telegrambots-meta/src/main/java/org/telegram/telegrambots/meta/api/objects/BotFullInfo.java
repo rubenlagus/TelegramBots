@@ -36,21 +36,6 @@ public class BotFullInfo extends User {
     @JsonProperty("has_topic_sidebar")
     private Boolean hasTopicSidebar;
 
-    @Override
-    protected boolean canEqual(Object other) {
-        return other instanceof User;
-    }
-
-    @Override
-    public boolean equals(Object other) {
-        return this == other || other instanceof User && super.equals(other);
-    }
-
-    @Override
-    public int hashCode() {
-        return super.hashCode();
-    }
-
     @JsonIgnore
     public Boolean getSupportsInlineQueries() {
         return getSupportInlineQueries();

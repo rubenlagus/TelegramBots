@@ -439,8 +439,19 @@ public final class AbilityUtils {
       return;
     }
     ReplyFlowKeyContext context = REPLY_FLOW_KEY_CONTEXT.get();
-    Serializable currentKey = context != null && context.update == update && context.key != null
-            ? context.key : getReplyFlowKey(update);
+    Serializable currentKey = context != null && context.update == update
+            ? context.key != null ? context.key : context.candidateKey
+            : null;
+    if (currentKey == null) {
+      currentKey = getReplyFlowKey(update);
+      String chatInstance = update.getCallbackQuery().getChatInstance();
+      if (currentKey instanceof Long && chatInstance != null && !chatInstance.isEmpty()) {
+        String instanceKey = CALLBACK_CHAT_INSTANCE_PREFIX + chatInstance;
+        if (flowStates.containsKey(instanceKey) && !flowStates.containsKey(chatId)) {
+          currentKey = instanceKey;
+        }
+      }
+    }
     if (!(currentKey instanceof String instanceKey)
             || !instanceKey.startsWith(CALLBACK_CHAT_INSTANCE_PREFIX)
             || !flowStates.containsKey(instanceKey)

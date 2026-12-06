@@ -659,6 +659,80 @@ public class TestReplyFlow {
   }
 
   @Test
+  void resolverConfiguredAfterNextReplyStillCorrelatesInlineOnlyCallback() {
+    Reply completion = Reply.of((unused, update) -> {}, update -> Flag.CALLBACK_QUERY.test(update));
+    ReplyFlow flow = ReplyFlow.builder(db, 309)
+        .action((unused, update) -> {})
+        .onlyIf(Flag.MESSAGE::test)
+        .next(completion)
+        .callbackQueryChatIdResolver(update -> 3001L)
+        .build();
+    Update message = new Update();
+    message.setMessage(Message.builder().chat(Chat.builder().id(3001L).type("private").build()).build());
+    flow.actOn(bot, message);
+
+    Reply statefulCompletion = flow.nextReplies().iterator().next();
+    Update callback = inlineCallbackQuery("late-resolver-instance", "continue");
+
+    assertTrue(statefulCompletion.isOkFor(callback));
+  }
+
+  @Test
+  void resolverConfiguredAfterNextFlowStillCorrelatesInlineOnlyCallback() {
+    ReplyFlow child = ReplyFlow.builder(db, 312)
+        .action((unused, update) -> {})
+        .onlyIf(Flag.CALLBACK_QUERY::test)
+        .build();
+    ReplyFlow parent = ReplyFlow.builder(db, 311)
+        .action((unused, update) -> {})
+        .onlyIf(Flag.MESSAGE::test)
+        .next(child)
+        .callbackQueryChatIdResolver(update -> 3002L)
+        .build();
+    Update message = new Update();
+    message.setMessage(Message.builder().chat(Chat.builder().id(3002L).type("private").build()).build());
+    parent.actOn(bot, message);
+
+    Reply statefulChild = parent.nextReplies().iterator().next();
+    Update callback = inlineCallbackQuery("late-child-resolver-instance", "continue");
+
+    assertTrue(statefulChild.isOkFor(callback));
+  }
+
+  @Test
+  void directDispatchMigratesInlineStateBeforeNonterminalMessageBackedTransition() {
+    Reply completion = Reply.of((unused, update) -> {}, update -> Flag.MESSAGE.test(update));
+    ReplyFlow child = ReplyFlow.builder(db, 314)
+        .action((unused, update) -> {})
+        .onlyIf(Flag.CALLBACK_QUERY::test)
+        .next(completion)
+        .build();
+    ReplyFlow parent = ReplyFlow.builder(db, 313)
+        .action((unused, update) -> {})
+        .onlyIf(update -> Flag.CALLBACK_QUERY.test(update)
+            && "start".equals(update.getCallbackQuery().getData()))
+        .next(child)
+        .build();
+    Update inlineStart = inlineCallbackQuery("direct-transition-instance", "start");
+    parent.actOn(bot, inlineStart);
+
+    Reply statefulChild = parent.nextReplies().iterator().next();
+    Update accessibleContinue = accessibleCallbackQuery(3010L, "direct-transition-instance", "continue");
+    Map<Serializable, Integer> states = db.getMap(ReplyFlow.ReplyFlowBuilder.STATES);
+    String inlineKey = AbilityUtils.getReplyFlowKey(inlineStart).toString();
+
+    assertTrue(statefulChild.isOkFor(accessibleContinue));
+    statefulChild.actOn(bot, accessibleContinue);
+
+    assertFalse(states.containsKey(inlineKey));
+    assertEquals(314, states.get(3010L));
+    Update nextMessage = new Update();
+    nextMessage.setMessage(Message.builder().chat(Chat.builder().id(3010L).type("private").build()).text("next").build());
+    Reply statefulCompletion = child.nextReplies().iterator().next();
+    assertTrue(statefulCompletion.isOkFor(nextMessage));
+  }
+
+  @Test
   void unrelatedAccessibleCallbackDoesNotPersistChatInstanceMapping() {
     AbilityUtils.getReplyFlowKey(accessibleCallbackQuery(4001L, "unrelated-instance", "button"), db,
         db.<Serializable, Integer>getMap(ReplyFlow.ReplyFlowBuilder.STATES));

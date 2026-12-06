@@ -17,9 +17,16 @@ import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockBlockQ
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockButtons;
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockDetails;
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockExpandableBlockQuotation;
+import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockCollage;
+import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockFooter;
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockPhoto;
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockParagraph;
+import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockPreformatted;
+import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockPullQuotation;
+import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockSectionHeading;
+import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockSlideshow;
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockTable;
+import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockThinking;
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockVideo;
 import org.telegram.telegrambots.meta.api.objects.richblock.RichBlockCaption;
 import org.telegram.telegrambots.meta.api.objects.richblock.RichBlockTableCell;
@@ -231,6 +238,39 @@ public class TestInputRichMessage {
                 InputRichMessage.builder().blocks(List.of(InputRichBlockBlockQuotation.builder()
                         .blocks(List.of(new InputRichBlockParagraph(new RichTextPlain("Quote"))))
                         .credit(invalidButton)
+                        .build())).build(),
+                InputRichMessage.builder().blocks(List.of(InputRichBlockExpandableBlockQuotation.builder()
+                        .blocks(List.of(new InputRichBlockSectionHeading(invalidButton, 1)))
+                        .build())).build(),
+                InputRichMessage.builder().blocks(List.of(InputRichBlockExpandableBlockQuotation.builder()
+                        .blocks(List.of(InputRichBlockFooter.builder().text(invalidButton).build()))
+                        .build())).build(),
+                InputRichMessage.builder().blocks(List.of(InputRichBlockExpandableBlockQuotation.builder()
+                        .blocks(List.of(InputRichBlockPreformatted.builder().text(invalidButton).build()))
+                        .build())).build(),
+                InputRichMessage.builder().blocks(List.of(InputRichBlockExpandableBlockQuotation.builder()
+                        .blocks(List.of(InputRichBlockPullQuotation.builder().text(invalidButton).build()))
+                        .build())).build(),
+                InputRichMessage.builder().blocks(List.of(InputRichBlockExpandableBlockQuotation.builder()
+                        .blocks(List.of(InputRichBlockThinking.builder().text(invalidButton).build()))
+                        .build())).build(),
+                InputRichMessage.builder().blocks(List.of(InputRichBlockTable.builder()
+                        .cells(List.of(List.of(RichBlockTableCell.builder()
+                                .text(invalidButton).align("left").valign("top").build())))
+                        .build())).build(),
+                InputRichMessage.builder().blocks(List.of(InputRichBlockTable.builder()
+                        .cells(List.of(List.of(RichBlockTableCell.builder()
+                                .text(new RichTextPlain("Cell")).align("left").valign("top").build())))
+                        .caption(invalidButton)
+                        .build())).build(),
+                InputRichMessage.builder().blocks(List.of(InputRichBlockCollage.builder()
+                        .blocks(List.of(new InputRichBlockParagraph(new RichTextPlain("Photo"))))
+                        .caption(RichBlockCaption.builder().text(invalidButton).build())
+                        .build())).build(),
+                InputRichMessage.builder().blocks(List.of(InputRichBlockSlideshow.builder()
+                        .blocks(List.of(new InputRichBlockParagraph(new RichTextPlain("Photo"))))
+                        .caption(RichBlockCaption.builder()
+                                .text(new RichTextPlain("Caption")).credit(invalidButton).build())
                         .build())).build());
 
         for (InputRichMessage message : messages) {
@@ -282,11 +322,52 @@ public class TestInputRichMessage {
     }
 
     @Test
+    public void testInlineRichMessageRejectsRemoteDocumentInHtmlAndHtmlMediaInMarkdown() {
+        InputRichMessageContent htmlContent = InputRichMessageContent.builder()
+                .richMessage(InputRichMessage.builder().html("<tg-document src=\"https://example.com/a.zip\">File</tg-document>").build())
+                .build();
+        InputRichMessageContent markdownContent = InputRichMessageContent.builder()
+                .richMessage(InputRichMessage.builder().markdown("<tg-collage><img src=\"https://example.com/a.jpg\"></tg-collage>").build())
+                .build();
+
+        assertThrows(TelegramApiValidationException.class, htmlContent::validate);
+        assertThrows(TelegramApiValidationException.class, markdownContent::validate);
+    }
+
+    @Test
+    public void testInlineRichMessageAcceptsRemoteMediaExamplesInsideMarkdownCode() {
+        InputRichMessageContent inlineCode = InputRichMessageContent.builder()
+                .richMessage(InputRichMessage.builder().markdown("`![photo](https://example.com/photo.jpg)`").build())
+                .build();
+        InputRichMessageContent fencedCode = InputRichMessageContent.builder()
+                .richMessage(InputRichMessage.builder()
+                        .markdown("```html\n<tg-document src=\"https://example.com/a.zip\">File</tg-document>\n```")
+                        .build())
+                .build();
+
+        assertDoesNotThrow(inlineCode::validate);
+        assertDoesNotThrow(fencedCode::validate);
+    }
+
+    @Test
     public void testDraftRejectsRemoteMediaInRichMessageHtml() {
         SendRichMessageDraft draft = SendRichMessageDraft.builder()
                 .chatId(1L)
                 .draftId(1)
                 .richMessage(InputRichMessage.builder().html("<img src=\"https://example.com/photo.jpg\">").build())
+                .build();
+
+        assertThrows(TelegramApiValidationException.class, draft::validate);
+    }
+
+    @Test
+    public void testDraftRejectsRemoteDocumentInRichMessageMarkdown() {
+        SendRichMessageDraft draft = SendRichMessageDraft.builder()
+                .chatId(1L)
+                .draftId(1)
+                .richMessage(InputRichMessage.builder()
+                        .markdown("<tg-document src=\"https://example.com/a.zip\">File</tg-document>")
+                        .build())
                 .build();
 
         assertThrows(TelegramApiValidationException.class, draft::validate);

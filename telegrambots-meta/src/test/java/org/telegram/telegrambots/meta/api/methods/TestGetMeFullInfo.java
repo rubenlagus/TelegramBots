@@ -15,6 +15,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -34,10 +35,8 @@ class TestGetMeFullInfo {
         assertEquals(GetMe.PATH, typedRequest.getMethod());
         assertEquals(User.class, GetMe.class.getMethod("deserializeResponse", String.class).getReturnType());
         assertEquals(User.class, ((ParameterizedType) GetMe.class.getGenericSuperclass()).getActualTypeArguments()[0]);
-        assertInstanceOf(User.class, legacyResult);
-        assertInstanceOf(BotFullInfo.class, legacyResult);
+        assertEquals(User.class, legacyResult.getClass());
         assertBotFields(typedResult);
-        assertBotFields((BotFullInfo) legacyResult);
         assertEquals(42L, legacyResult.getId());
         assertTrue(legacyResult.getIsBot());
         assertEquals("Bot", legacyResult.getFirstName());
@@ -47,10 +46,10 @@ class TestGetMeFullInfo {
         assertTrue(legacyResult.getSupportsGuestQueries());
         assertTrue(legacyResult.getSupportInlineQueries());
         JsonNode legacyJson = mapper.readTree(mapper.writeValueAsString(legacyResult));
-        assertTrue(legacyJson.has("active_usernames"));
-        assertTrue(legacyJson.has("inline_query_placeholder"));
-        assertTrue(legacyJson.has("needs_inline_query_location"));
-        assertTrue(legacyJson.has("has_topic_sidebar"));
+        assertFalse(legacyJson.has("active_usernames"));
+        assertFalse(legacyJson.has("inline_query_placeholder"));
+        assertFalse(legacyJson.has("needs_inline_query_location"));
+        assertFalse(legacyJson.has("has_topic_sidebar"));
     }
 
     @Test
@@ -74,13 +73,41 @@ class TestGetMeFullInfo {
     }
 
     @Test
-    void testLegacyGetMeRetainsUserEqualityAndBotFullInfoHasStableSerialVersionUid() throws Exception {
-        User legacyResult = new GetMe().deserializeResponse(
-                "{\"ok\":true,\"result\":{\"id\":42,\"is_bot\":true,\"first_name\":\"Bot\"}}");
+    void legacyGetMeHonorsTheRequestedResponseClass() throws Exception {
+        User result = new GetMe().deserializeResponse(GET_ME_RESPONSE, User.class);
 
+        assertEquals(User.class, result.getClass());
+        assertEquals(42L, result.getId());
+    }
+
+    @Test
+    void testLegacyGetMeReturnsUserAndBotFullInfoHasStableSerialVersionUid() throws Exception {
+        String response = "{\"ok\":true,\"result\":{\"id\":42,\"is_bot\":true,\"first_name\":\"Bot\"}}";
+        User legacyResult = new GetMe().deserializeResponse(response);
+        BotFullInfo fullInfo = new GetMeFullInfo().deserializeResponse(response);
+
+        assertEquals(User.class, legacyResult.getClass());
         assertEquals(new User(42L, "Bot", true), legacyResult);
         assertEquals(legacyResult, new User(42L, "Bot", true));
+        assertNotEquals(legacyResult, fullInfo);
+        assertNotEquals(fullInfo, legacyResult);
         assertEquals(1L, ObjectStreamClass.lookup(BotFullInfo.class).getSerialVersionUID());
+    }
+
+    @Test
+    void botFullInfoEqualityIncludesEveryNewSetting() throws Exception {
+        BotFullInfo baseline = new GetMeFullInfo().deserializeResponse(GET_ME_RESPONSE);
+        List<String> changedResponses = List.of(
+                GET_ME_RESPONSE.replace("\"sample\"", "\"changed\""),
+                GET_ME_RESPONSE.replace("\"inline_query_placeholder\":\"Search\"", "\"inline_query_placeholder\":\"Different\""),
+                GET_ME_RESPONSE.replace("\"needs_inline_query_location\":true", "\"needs_inline_query_location\":false"),
+                GET_ME_RESPONSE.replace("\"has_topic_sidebar\":true", "\"has_topic_sidebar\":false"));
+
+        for (String changedResponse : changedResponses) {
+            BotFullInfo changed = new GetMeFullInfo().deserializeResponse(changedResponse);
+            assertNotEquals(baseline, changed);
+            assertEquals(2, new java.util.HashSet<>(List.of(baseline, changed)).size());
+        }
     }
 
     @Test

@@ -60,5 +60,6 @@ public class InputRichBlockSlideshow implements InputRichBlock {
     @Override
     public void validate() throws TelegramApiValidationException {
         InputRichBlockValidation.validateBlocks(blocks, this);
+        InputRichBlockValidation.validateCaption(caption, this);
     }
 }
