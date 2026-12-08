@@ -53,9 +53,12 @@ import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiRequestException;
 
 import java.io.File;
+import java.io.InputStream;
 import java.io.Serializable;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -539,6 +542,37 @@ class TestTelegramClientIntegration {
     }
 
     @NotNull
+    @Test
+    void testDownloadFileAsStreamUsesCustomTelegramUrl() throws Exception {
+        webServer.setDispatcher(new Dispatcher() {
+            @Override
+            public MockResponse dispatch(RecordedRequest request) {
+                if (("/file/bot" + TOKEN + "/someFile").equals(request.getPath())) {
+                    return new MockResponse().setBody("someFileContent");
+                }
+
+                return new MockResponse().setResponseCode(404);
+            }
+        });
+
+        org.telegram.telegrambots.meta.api.objects.File file = new org.telegram.telegrambots.meta.api.objects.File();
+        file.setFilePath("someFile");
+
+        try (InputStream is = client.downloadFileAsStream(file)) {
+            assertEquals("someFileContent", new String(is.readAllBytes(), StandardCharsets.UTF_8));
+        }
+    }
+
+    @Test
+    void testDownloadFileAsStreamAsyncFailsWhenFilePathIsEmpty() {
+        org.telegram.telegrambots.meta.api.objects.File file = new org.telegram.telegrambots.meta.api.objects.File();
+
+        CompletableFuture<InputStream> future = client.downloadFileAsStreamAsync(file);
+
+        assertTrue(future.isCompletedExceptionally(),
+                "A file without a path must fail the future instead of throwing synchronously");
+    }
+
     private File getTestFile() {
         ClassLoader classLoader = getClass().getClassLoader();
         File file = new File(classLoader.getResource("test_file.txt").getFile());

@@ -70,6 +70,7 @@ import org.telegram.telegrambots.meta.api.objects.richtext.InputRichMessage;
 import org.telegram.telegrambots.meta.api.objects.richtext.InputRichMessageMedia;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiRequestException;
+import org.telegram.telegrambots.meta.util.TelegramUrlUtils;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -867,9 +868,12 @@ public class JettyTelegramClient extends AbstractTelegramClient {
             if (file == null) {
                 throw new TelegramApiException("Parameter file can not be null");
             }
+            if (file.getFilePath() == null || file.getFilePath().isEmpty()) {
+                throw new TelegramApiException("Parameter file path can not be null or empty");
+            }
 
             InputStreamResponseListener listener = new InputStreamResponseListener();
-            client.newRequest(file.getFileUrl(botToken)).send(listener);
+            client.newRequest(TelegramUrlUtils.getFileUrl(telegramUrl, botToken, file.getFilePath())).send(listener);
             return CompletableFuture.completedFuture(listener.getInputStream());
         } catch (TelegramApiException e) {
             return CompletableFuture.failedFuture(e);

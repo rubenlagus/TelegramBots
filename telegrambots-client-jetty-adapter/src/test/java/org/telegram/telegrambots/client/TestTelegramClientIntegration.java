@@ -10,6 +10,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.jspecify.annotations.NonNull;
 import org.mockito.MockitoAnnotations;
 import org.telegram.telegrambots.client.jetty.JettyTelegramClient;
 import org.telegram.telegrambots.meta.TelegramUrl;
@@ -49,7 +50,6 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class TestTelegramClientIntegration {
@@ -189,10 +189,22 @@ public class TestTelegramClientIntegration {
 
     @Test
     void testDownloadFileAsStream() throws Exception {
+        webServer.setDispatcher(new Dispatcher() {
+            @Override
+            public @NonNull MockResponse dispatch(@NonNull RecordedRequest request) {
+                String expectedPath = "/file/bot" + TOKEN + "/someFile";
+                if (expectedPath.equals(request.getPath())) {
+                    return new MockResponse().setBody("someFileContent");
+                }
+
+                return new MockResponse().setResponseCode(404);
+            }
+        });
+
         try (InputStream is = client.downloadFileAsStream("someFile")) {
             String text = new String(is.readAllBytes(), StandardCharsets.UTF_8);
-            assertNotNull(text);
-            assertFalse(text.isEmpty());
+
+            assertEquals("someFileContent", text);
         }
     }
 
