@@ -191,4 +191,46 @@ public class TelegramMultipartBuilder {
             }
         };
     }
+
+    /**
+     * Builds the {@link RequestBody} for this multipart request.
+     * <p>
+     * OkHttp 4.x {@link MultipartBody} does not propagate {@link RequestBody#isOneShot()} from its parts.
+     * If at least one part is one-shot, the returned body wraps the {@link MultipartBody} and reports
+     * {@code isOneShot() == true} so OkHttp will not retry the request after the stream has been consumed.
+     * </p>
+     *
+     * @return request body ready to be sent by OkHttp
+     */
+    public RequestBody buildRequestBody() {
+        MultipartBody multipartBody = build();
+
+        boolean oneShot = multipartBody.parts().stream()
+                .anyMatch(part -> part.body().isOneShot());
+        if (!oneShot) {
+            return multipartBody;
+        }
+
+        return new RequestBody() {
+            @Override
+            public MediaType contentType() {
+                return multipartBody.contentType();
+            }
+
+            @Override
+            public long contentLength() throws IOException {
+                return multipartBody.contentLength();
+            }
+
+            @Override
+            public boolean isOneShot() {
+                return true;
+            }
+
+            @Override
+            public void writeTo(@NonNull BufferedSink sink) throws IOException {
+                multipartBody.writeTo(sink);
+            }
+        };
+    }
 }

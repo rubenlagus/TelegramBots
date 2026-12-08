@@ -2,6 +2,12 @@ package org.telegram.telegrambots.client;
 
 import okhttp3.MultipartBody;
 import okhttp3.RequestBody;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+import okhttp3.mockwebserver.MockResponse;
+import okhttp3.mockwebserver.MockWebServer;
+import okhttp3.mockwebserver.RecordedRequest;
 import okio.Buffer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,6 +26,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -221,6 +228,115 @@ public class TestTelegramMultipartBuilder {
             assertTrue(buffer.readUtf8().startsWith("{"));
         } catch (Exception e) {
             fail(e);
+        }
+    }
+
+    @Test
+    public void testStreamMultipartRequestIsNotRetriedOn503WithRetryAfterZero() throws Exception {
+        AtomicBoolean streamClosed = new AtomicBoolean(false);
+        InputStream stream = trackingStream("streamed content".getBytes(StandardCharsets.UTF_8), streamClosed);
+        InputFile inputFile = new InputFile(stream, "test_file.txt");
+
+        RequestBody requestBody = multipartBuilder
+                .addInputFile("document", inputFile, true)
+                .buildRequestBody();
+
+        assertTrue(requestBody.isOneShot(), "Multipart body with a stream part must be one-shot");
+
+        try (MockWebServer server = new MockWebServer()) {
+            server.enqueue(new MockResponse()
+                    .setResponseCode(503)
+                    .addHeader("Retry-After", "0"));
+            server.enqueue(new MockResponse()
+                    .setResponseCode(200)
+                    .setBody("ok"));
+            server.start();
+
+            OkHttpClient client = new OkHttpClient.Builder().build();
+            Request request = new Request.Builder()
+                    .url(server.url("/sendDocument"))
+                    .post(requestBody)
+                    .build();
+
+            try (Response response = client.newCall(request).execute()) {
+                assertEquals(503, response.code(), "OkHttp must not retry a one-shot multipart body");
+            }
+
+            assertEquals(1, server.getRequestCount(), "Server must receive only one attempt");
+            RecordedRequest recorded = server.takeRequest(5, TimeUnit.SECONDS);
+            assertNotNull(recorded);
+            assertTrue(recorded.getBody().readUtf8().contains("streamed content"));
+            assertTrue(streamClosed.get(), "The stream must be closed after the attempt");
+        }
+    }
+
+    @Test
+    public void testStreamMediaMultipartRequestIsNotRetriedOn503WithRetryAfterZero() throws Exception {
+        AtomicBoolean streamClosed = new AtomicBoolean(false);
+        InputStream stream = trackingStream("streamed media".getBytes(StandardCharsets.UTF_8), streamClosed);
+        InputMediaDocument inputMedia = new InputMediaDocument(stream, "test_file.txt");
+
+        RequestBody requestBody = multipartBuilder
+                .addMedia(inputMedia)
+                .buildRequestBody();
+
+        assertTrue(requestBody.isOneShot(), "Multipart body with a stream media part must be one-shot");
+
+        try (MockWebServer server = new MockWebServer()) {
+            server.enqueue(new MockResponse()
+                    .setResponseCode(503)
+                    .addHeader("Retry-After", "0"));
+            server.enqueue(new MockResponse()
+                    .setResponseCode(200)
+                    .setBody("ok"));
+            server.start();
+
+            OkHttpClient client = new OkHttpClient.Builder().build();
+            Request request = new Request.Builder()
+                    .url(server.url("/sendMediaGroup"))
+                    .post(requestBody)
+                    .build();
+
+            try (Response response = client.newCall(request).execute()) {
+                assertEquals(503, response.code(), "OkHttp must not retry a one-shot multipart body");
+            }
+
+            assertEquals(1, server.getRequestCount(), "Server must receive only one attempt");
+            assertTrue(streamClosed.get(), "The stream must be closed after the attempt");
+        }
+    }
+
+    @Test
+    public void testFileMultipartRequestIsRetriedOn503WithRetryAfterZero() throws Exception {
+        File file = new File(getClass().getClassLoader().getResource("test_file.txt").getFile());
+        InputFile inputFile = new InputFile(file, "test_file.txt");
+
+        RequestBody requestBody = multipartBuilder
+                .addInputFile("document", inputFile, true)
+                .buildRequestBody();
+
+        assertFalse(requestBody.isOneShot(), "Multipart body without stream parts should remain retryable");
+
+        try (MockWebServer server = new MockWebServer()) {
+            server.enqueue(new MockResponse()
+                    .setResponseCode(503)
+                    .addHeader("Retry-After", "0"));
+            server.enqueue(new MockResponse()
+                    .setResponseCode(200)
+                    .setBody("ok"));
+            server.start();
+
+            OkHttpClient client = new OkHttpClient.Builder().build();
+            Request request = new Request.Builder()
+                    .url(server.url("/sendDocument"))
+                    .post(requestBody)
+                    .build();
+
+            try (Response response = client.newCall(request).execute()) {
+                assertEquals(200, response.code(), "OkHttp should retry a non-one-shot multipart body");
+            }
+
+            assertEquals(2, server.getRequestCount(), "Server should receive the retry attempt");
         }
     }
 

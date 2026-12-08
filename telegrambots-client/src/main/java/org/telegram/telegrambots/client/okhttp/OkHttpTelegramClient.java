@@ -233,7 +233,7 @@ public class OkHttpTelegramClient extends AbstractTelegramClient {
             List<InputMedia> media = extractMedia(sendRichMessage.getRichMessage());
             addInputData(builder, InputRichMessage.MEDIA_FIELD, media);
 
-            Request httpPost = new Request.Builder().url(url).tag(Boolean.class, callbackOnlyExpected).post(builder.build()).build();
+            Request httpPost = new Request.Builder().url(url).tag(Boolean.class, callbackOnlyExpected).post(builder.buildRequestBody()).build();
             return sender.apply(sendRichMessage, httpPost);
         } catch (TelegramApiException e) {
             return CompletableFuture.failedFuture(e);
@@ -265,7 +265,7 @@ public class OkHttpTelegramClient extends AbstractTelegramClient {
                         .addInputFile(InputProfilePhotoAnimated.ANIMATION_FIELD, photo.getAnimation(), false);
             }
 
-            Request httpPost = new Request.Builder().url(url).post(builder.build()).build();
+            Request httpPost = new Request.Builder().url(url).post(builder.buildRequestBody()).build();
             return sendRequest(setBusinessAccountProfilePhoto, httpPost);
         } catch (TelegramApiException e) {
             return CompletableFuture.failedFuture(e);
@@ -294,7 +294,7 @@ public class OkHttpTelegramClient extends AbstractTelegramClient {
                         .addInputFile(InputProfilePhotoAnimated.ANIMATION_FIELD, photo.getAnimation(), false);
             }
 
-            Request httpPost = new Request.Builder().url(url).post(builder.build()).build();
+            Request httpPost = new Request.Builder().url(url).post(builder.buildRequestBody()).build();
             return sendRequest(setMyProfilePhoto, httpPost);
         } catch (TelegramApiException e) {
             return CompletableFuture.failedFuture(e);
@@ -360,7 +360,7 @@ public class OkHttpTelegramClient extends AbstractTelegramClient {
 
             builder.addInputFile(SetWebhook.CERTIFICATE_FIELD, setWebhook.getCertificate(), true);
 
-            Request httpPost = new Request.Builder().url(url).post(builder.build()).build();
+            Request httpPost = new Request.Builder().url(url).post(builder.buildRequestBody()).build();
 
             return sendRequest(setWebhook, httpPost);
         } catch (TelegramApiException e) {
@@ -506,7 +506,7 @@ public class OkHttpTelegramClient extends AbstractTelegramClient {
                     .addJsonPart(SendPaidMedia.SUGGESTED_POST_PARAMETERS_FIELD, sendPaidMedia.getSuggestedPostParameters());
 
 
-            Request httpPost = new Request.Builder().url(url).post(builder.build()).build();
+            Request httpPost = new Request.Builder().url(url).post(builder.buildRequestBody()).build();
 
             //For some reason java is having problem with casting ArrayList to List here
             return sendRequest(sendPaidMedia, httpPost).thenApply(list -> list);
@@ -546,7 +546,7 @@ public class OkHttpTelegramClient extends AbstractTelegramClient {
             }
 
 
-            Request httpPost = new Request.Builder().url(url).post(builder.build()).build();
+            Request httpPost = new Request.Builder().url(url).post(builder.buildRequestBody()).build();
 
             //For some reason java is having problem with casting ArrayList to List here
             return sendRequest(sendMediaGroup, httpPost).thenApply(list -> list);
@@ -658,7 +658,7 @@ public class OkHttpTelegramClient extends AbstractTelegramClient {
 
             builder.addInputFile(SetChatPhoto.PHOTO_FIELD, setChatPhoto.getPhoto(), false);
 
-            Request httpPost = new Request.Builder().url(url).post(builder.build()).build();
+            Request httpPost = new Request.Builder().url(url).post(builder.buildRequestBody()).build();
             return sendRequest(setChatPhoto, httpPost);
         } catch (TelegramApiException e) {
             return CompletableFuture.failedFuture(e);
@@ -682,7 +682,7 @@ public class OkHttpTelegramClient extends AbstractTelegramClient {
 
             builder.addInputSticker(AddStickerToSet.STICKER_FIELD, addStickerToSet.getSticker());
 
-            Request httpPost = new Request.Builder().url(url).post(builder.build()).build();
+            Request httpPost = new Request.Builder().url(url).post(builder.buildRequestBody()).build();
             return sendRequest(addStickerToSet, httpPost);
         } catch (TelegramApiException e) {
             return CompletableFuture.failedFuture(e);
@@ -707,7 +707,7 @@ public class OkHttpTelegramClient extends AbstractTelegramClient {
 
             builder.addInputSticker(ReplaceStickerInSet.STICKER_FIELD, replaceStickerInSet.getSticker());
 
-            Request httpPost = new Request.Builder().url(url).post(builder.build()).build();
+            Request httpPost = new Request.Builder().url(url).post(builder.buildRequestBody()).build();
             return sendRequest(replaceStickerInSet, httpPost);
         } catch (TelegramApiException e) {
             return CompletableFuture.failedFuture(e);
@@ -731,7 +731,7 @@ public class OkHttpTelegramClient extends AbstractTelegramClient {
                     .addPart(SetStickerSetThumbnail.FORMAT_FIELD, setStickerSetThumbnail.getFormat())
                     .addPart(SetStickerSetThumbnail.THUMBNAIL_FIELD, setStickerSetThumbnail.getThumbnail());
 
-            Request httpPost = new Request.Builder().url(url).post(builder.build()).build();
+            Request httpPost = new Request.Builder().url(url).post(builder.buildRequestBody()).build();
             return sendRequest(setStickerSetThumbnail, httpPost);
         } catch (TelegramApiException e) {
             return CompletableFuture.failedFuture(e);
@@ -755,7 +755,7 @@ public class OkHttpTelegramClient extends AbstractTelegramClient {
                     .addPart(CreateNewStickerSet.NEEDS_REPAINTING_FIELD, createNewStickerSet.getNeedsRepainting())
                     .addInputStickers(CreateNewStickerSet.STICKERS_FIELD, createNewStickerSet.getStickers());
 
-            Request httpPost = new Request.Builder().url(url).post(builder.build()).build();
+            Request httpPost = new Request.Builder().url(url).post(builder.buildRequestBody()).build();
             return sendRequest(createNewStickerSet, httpPost);
         } catch (TelegramApiException e) {
             return CompletableFuture.failedFuture(e);
@@ -779,7 +779,7 @@ public class OkHttpTelegramClient extends AbstractTelegramClient {
                     .addPart(UploadStickerFile.STICKER_FORMAT_FIELD, uploadStickerFile.getStickerFormat())
                     .addInputFile(UploadStickerFile.STICKER_FIELD, uploadStickerFile.getSticker(), true);
 
-            Request httpPost = new Request.Builder().url(url).post(builder.build()).build();
+            Request httpPost = new Request.Builder().url(url).post(builder.buildRequestBody()).build();
             return sendRequest(uploadStickerFile, httpPost);
         } catch (TelegramApiException e) {
             return CompletableFuture.failedFuture(e);
@@ -806,7 +806,7 @@ public class OkHttpTelegramClient extends AbstractTelegramClient {
 
             addInputData(builder, EditMessageMedia.MEDIA_FIELD, editMessageMedia.getMedia(), true);
 
-            Request httpPost = new Request.Builder().url(url).post(builder.build()).build();
+            Request httpPost = new Request.Builder().url(url).post(builder.buildRequestBody()).build();
             return sendRequest(editMessageMedia, httpPost);
         } catch (TelegramApiException e) {
             return CompletableFuture.failedFuture(e);
@@ -832,7 +832,7 @@ public class OkHttpTelegramClient extends AbstractTelegramClient {
 
             addInputData(builder, EditEphemeralMessageMedia.MEDIA_FIELD, editEphemeralMessageMedia.getMedia(), true);
 
-            Request httpPost = new Request.Builder().url(url).post(builder.build()).build();
+            Request httpPost = new Request.Builder().url(url).post(builder.buildRequestBody()).build();
             return sendRequest(editEphemeralMessageMedia, httpPost);
         } catch (TelegramApiException e) {
             return CompletableFuture.failedFuture(e);
@@ -975,7 +975,7 @@ public class OkHttpTelegramClient extends AbstractTelegramClient {
 
             setup.accept(builder);
 
-            Request httpPost = new Request.Builder().url(url).tag(Boolean.class, callbackOnlyExpected).post(builder.build()).build();
+            Request httpPost = new Request.Builder().url(url).tag(Boolean.class, callbackOnlyExpected).post(builder.buildRequestBody()).build();
 
             return sender.apply(method, httpPost);
         } catch (TelegramApiException e) {
