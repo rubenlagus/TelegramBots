@@ -538,6 +538,29 @@ class TestTelegramClientIntegration {
         assertTrue(body.contains("name=\"ephemeral_message_id\""), body);
     }
 
+    @Test
+    void testSendDocumentAsStreamIsNotRetriedOn503WithRetryAfterZero() {
+        webServer.enqueue(new MockResponse()
+                .setResponseCode(503)
+                .addHeader("Retry-After", "0")
+                .setBody("{\"ok\":false,\"error_code\":503,\"description\":\"Service Unavailable\"}"));
+        webServer.enqueue(new MockResponse()
+                .setResponseCode(200)
+                .setBody("{\"ok\":true,\"result\":{\"message_id\":1,\"date\":1,\"chat\":{\"id\":10,\"type\":\"group\"}}}"));
+
+        SendDocument method = new SendDocument(
+                "someChatId",
+                new InputFile(new java.io.ByteArrayInputStream("streamed".getBytes(java.nio.charset.StandardCharsets.UTF_8)), "test_file.txt")
+        );
+
+        TelegramApiRequestException exception = Assertions.assertThrows(
+                TelegramApiRequestException.class,
+                () -> client.execute(method)
+        );
+        assertEquals(503, exception.getErrorCode());
+        assertEquals(1, webServer.getRequestCount());
+    }
+
     @NotNull
     private File getTestFile() {
         ClassLoader classLoader = getClass().getClassLoader();
