@@ -70,6 +70,7 @@ import org.telegram.telegrambots.meta.api.objects.richtext.InputRichMessage;
 import org.telegram.telegrambots.meta.api.objects.richtext.InputRichMessageMedia;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiRequestException;
+import org.telegram.telegrambots.meta.util.TelegramUrlUtils;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -872,7 +873,7 @@ public class JettyTelegramClient extends AbstractTelegramClient {
             }
 
             InputStreamResponseListener listener = new InputStreamResponseListener();
-            client.newRequest(file.getFileUrl(telegramUrl, botToken)).send(listener);
+            client.newRequest(TelegramUrlUtils.getFileUrl(telegramUrl, botToken, file.getFilePath())).send(listener);
             return CompletableFuture.completedFuture(listener.getInputStream());
         } catch (TelegramApiException e) {
             return CompletableFuture.failedFuture(e);
