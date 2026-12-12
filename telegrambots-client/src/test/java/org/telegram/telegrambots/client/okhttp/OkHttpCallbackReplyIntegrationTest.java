@@ -75,6 +75,11 @@ import static org.junit.jupiter.api.Assertions.*;
 class OkHttpCallbackReplyIntegrationTest {
     private static final String TRUE_RESPONSE = "{\"ok\":true,\"result\":true}";
     private static final String MESSAGE_RESPONSE = "{\"ok\":true,\"result\":{\"message_id\":42,\"date\":123,\"chat\":{\"id\":99,\"type\":\"private\"},\"text\":\"hello\"}}";
+    private static final String EPHEMERAL_MESSAGE_RESPONSE = "{\"ok\":true,\"result\":{\"message_id\":0,"
+            + "\"ephemeral_message_id\":62337387,\"date\":1796584999,"
+            + "\"chat\":{\"id\":-3,\"type\":\"group\",\"title\":\"test\"},"
+            + "\"receiver_user\":{\"id\":2,\"is_bot\":false,\"first_name\":\"user\"},"
+            + "\"text\":\"callback-only reply\"}}";
     private final JsonMapper mapper = new JsonMapper();
     private MockWebServer server;
     private OkHttpTelegramClient client;
@@ -123,6 +128,23 @@ class OkHttpCallbackReplyIntegrationTest {
         SendMessageResult result = client.executeWithResultAsync(method).get(5, TimeUnit.SECONDS);
         assertTrue(result.isCallbackSuccess());
         assertNull(result.getMessage());
+        assertCallbackJson(request());
+    }
+
+    @Test
+    void callbackOnlyResolvedWithEphemeralMessageWhenTelegramAnswersWithMessage() throws Exception {
+        SendMessage method = SendMessage.builder().text("hello").ephemeralMessageParameters(callback()).build();
+        enqueue(EPHEMERAL_MESSAGE_RESPONSE);
+        SendMessageResult result = client.executeWithResult(method);
+        assertFalse(result.isCallbackSuccess());
+        assertEquals(0, result.getMessage().getMessageId());
+        assertEquals(62337387, result.getMessage().getEphemeralMessageId());
+        assertCallbackJson(request());
+
+        enqueue(EPHEMERAL_MESSAGE_RESPONSE);
+        SendMessageResult async = client.executeWithResultAsync(method).get(5, TimeUnit.SECONDS);
+        assertFalse(async.isCallbackSuccess());
+        assertEquals(62337387, async.getMessage().getEphemeralMessageId());
         assertCallbackJson(request());
     }
 
