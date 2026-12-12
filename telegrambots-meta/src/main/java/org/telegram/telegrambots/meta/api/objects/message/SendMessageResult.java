@@ -73,9 +73,8 @@ public final class SendMessageResult implements Serializable {
                 }
                 return callbackSuccess();
             }
-            if (method instanceof CallbackReplyMethod && callbackOnlyExpected) {
-                throw new TelegramApiRequestException("Unable to deserialize response: expected true");
-            }
+            // A callback-only ephemeral reply may also be answered with the sent
+            // ephemeral Message instead of true; accept either variant.
             if (result == null || !result.isObject() || !result.path("message_id").isIntegralNumber()
                     || !result.path("date").isIntegralNumber() || !result.path("chat").isObject()) {
                 throw new TelegramApiRequestException("Unable to deserialize response: expected a message or true");

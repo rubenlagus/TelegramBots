@@ -36,17 +36,24 @@ class TestSendMessageResult {
     }
 
     @Test
-    void rejectsResultVariantThatDoesNotMatchRequest() {
+    void rejectsTrueResultForNormalRequest() {
+        assertThrows(TelegramApiRequestException.class,
+                () -> SendMessageResult.deserializeResponse("{\"ok\":true,\"result\":true}", method));
+    }
+
+    @Test
+    void acceptsMessageResultForCallbackOnlyRequest() throws Exception {
         SendMessage callbackOnlyMethod = SendMessage.builder().text("hello")
                 .ephemeralMessageParameters(EphemeralMessageParameters.builder().callbackQueryId("callback").build())
                 .build();
-        String messageResponse = "{\"ok\":true,\"result\":{\"message_id\":3,\"date\":1,"
-                + "\"chat\":{\"id\":1,\"type\":\"private\"}}}";
+        String messageResponse = "{\"ok\":true,\"result\":{\"message_id\":0,\"ephemeral_message_id\":62337387,"
+                + "\"date\":1,\"chat\":{\"id\":-3,\"type\":\"group\",\"title\":\"test\"},\"text\":\"callback-only reply\"}}";
 
-        assertThrows(TelegramApiRequestException.class,
-                () -> SendMessageResult.deserializeResponse("{\"ok\":true,\"result\":true}", method));
-        assertThrows(TelegramApiRequestException.class,
-                () -> SendMessageResult.deserializeResponse(messageResponse, callbackOnlyMethod));
+        SendMessageResult result = SendMessageResult.deserializeResponse(messageResponse, callbackOnlyMethod);
+
+        assertFalse(result.isCallbackSuccess());
+        assertEquals(0, result.getMessage().getMessageId());
+        assertEquals("callback-only reply", result.getMessage().getText());
     }
 
     @Test
