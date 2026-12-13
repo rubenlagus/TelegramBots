@@ -7,9 +7,10 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
-import org.telegram.telegrambots.meta.TelegramUrl;
 import org.telegram.telegrambots.meta.api.interfaces.BotApiObject;
-import org.telegram.telegrambots.meta.util.TelegramUrlUtils;
+
+import java.security.InvalidParameterException;
+import java.text.MessageFormat;
 
 /**
  * This object represents a file ready to be downloaded
@@ -58,6 +59,10 @@ public class File implements BotApiObject {
     }
 
     public static String getFileUrl(String botToken, String filePath) {
-        return TelegramUrlUtils.getFileUrl(TelegramUrl.DEFAULT_URL, botToken, filePath);
+        if (botToken == null || botToken.isEmpty()) {
+            throw new InvalidParameterException("Bot token can't be empty");
+        }
+
+        return MessageFormat.format("https://api.telegram.org/file/bot{0}/{1}", botToken, filePath);
     }
 }
