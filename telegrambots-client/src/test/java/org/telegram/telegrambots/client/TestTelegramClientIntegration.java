@@ -53,13 +53,18 @@ import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiRequestException;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 import java.io.Serializable;
+import java.nio.charset.StandardCharsets;
+
 import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 class TestTelegramClientIntegration {
     private MockWebServer webServer;
@@ -197,6 +202,26 @@ class TestTelegramClientIntegration {
     }
 
     @Test
+    void testDownloadFileAsStream() throws Exception {
+        try (InputStream is = client.downloadFileAsStream("someFile")) {
+            String text = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+            assertNotNull(text);
+            assertFalse(text.isEmpty());
+        }
+    }
+
+    @Test
+    void testDownloadFileAsStreamFuture() throws Exception {
+        client.downloadFileAsStreamAsync("someFile").thenAccept(is -> {
+            String text = null;
+            try {
+                text = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+            } catch (IOException e) {
+                throw new RuntimeException(e);
+            }
+            assertNotNull(text);
+            assertFalse(text.isEmpty());
+        }).get();
     void testGetMyName() throws TelegramApiException {
         var method = new GetMyName();
 
