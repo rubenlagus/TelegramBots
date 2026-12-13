@@ -64,6 +64,23 @@ class AbilityUtilsTest {
     }
 
     @Test
+    void testInlineCallbackQueryWithoutMessageUsesChatInstanceSafely() throws Exception {
+        JsonMapper mapper = new JsonMapper();
+        Update update = mapper.readValue("{\"update_id\":9,\"callback_query\":{\"id\":\"query\","
+                + "\"from\":{\"id\":123,\"first_name\":\"A\",\"is_bot\":false},"
+                + "\"inline_message_id\":\"inline-id\",\"chat_instance\":\"instance\",\"data\":\"x\"}}",
+                Update.class);
+
+        assertTrue(Flag.CALLBACK_QUERY.test(update));
+        assertEquals(123L, AbilityUtils.getUser(update).getId());
+        assertEquals(null, AbilityUtils.getChatId(update));
+        assertFalse(AbilityUtils.isGroupUpdate(update));
+        assertFalse(AbilityUtils.isSuperGroupUpdate(update));
+        assertFalse(AbilityUtils.isUserMessage(update));
+        assertEquals("callback-chat-instance:instance", AbilityUtils.getReplyFlowKey(update));
+    }
+
+    @Test
     void testGetUserFromGuestMessage() {
         User user = User.builder().id(123L).firstName("Guest").isBot(false).build();
         Update update = new Update();
