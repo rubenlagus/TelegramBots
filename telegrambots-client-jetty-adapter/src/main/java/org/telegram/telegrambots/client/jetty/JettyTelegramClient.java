@@ -985,7 +985,7 @@ public class JettyTelegramClient extends AbstractTelegramClient {
     }
 
     @SneakyThrows(URISyntaxException.class)
-    private URI buildFileUrl(String filePath) {
+    private URI buildFileUrl(@NonNull String filePath) {
         String path = "/file/bot" + botToken;
         if (telegramUrl.isTestServer()) {
             path += "/test";
