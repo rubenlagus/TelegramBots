@@ -16,6 +16,7 @@ import org.telegram.telegrambots.abilitybots.api.objects.Flag;
 import org.telegram.telegrambots.abilitybots.api.objects.Locality;
 import org.telegram.telegrambots.abilitybots.api.objects.MessageContext;
 import org.telegram.telegrambots.abilitybots.api.objects.Privacy;
+import org.telegram.telegrambots.abilitybots.api.objects.Reply;
 import org.telegram.telegrambots.abilitybots.api.sender.SilentSender;
 import org.telegram.telegrambots.abilitybots.api.util.AbilityUtils;
 import org.telegram.telegrambots.abilitybots.api.util.Pair;
@@ -24,12 +25,14 @@ import org.telegram.telegrambots.meta.api.methods.widget.AnswerWidgetQuery;
 import org.telegram.telegrambots.meta.api.methods.groupadministration.GetChatAdministrators;
 import org.telegram.telegrambots.meta.api.methods.AnswerCallbackQuery;
 import org.telegram.telegrambots.meta.api.methods.send.SendDocument;
+import org.telegram.telegrambots.meta.api.objects.CallbackQuery;
 import org.telegram.telegrambots.meta.api.objects.Document;
 import org.telegram.telegrambots.meta.api.objects.File;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.api.objects.User;
 import org.telegram.telegrambots.meta.api.objects.chatmember.ChatMember;
 import org.telegram.telegrambots.meta.api.objects.chatmember.ChatMemberAdministrator;
+import org.telegram.telegrambots.meta.api.objects.chat.Chat;
 import org.telegram.telegrambots.meta.api.objects.message.Message;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 import org.telegram.telegrambots.meta.generics.TelegramClient;
@@ -98,7 +101,7 @@ public class TestAbilityBot {
     telegramClient = mock(TelegramClient.class);
     silent = spy(new SilentSender(telegramClient));
 
-    db = offlineInstance("db");
+    db = spy(offlineInstance("db"));
     bot = new DefaultBot(telegramClient, EMPTY, db);
     bot.silent = silent;
     bot.onRegister();
@@ -613,6 +616,135 @@ public class TestAbilityBot {
     verify(telegramClient, times(2)).execute(answers.capture());
     assertEquals(Set.of("privacy-query", "input-query"), answers.getAllValues().stream()
         .map(AnswerCallbackQuery::getCallbackQueryId).collect(java.util.stream.Collectors.toSet()));
+  }
+
+  @Test
+  void unmatchedInlineCallbackIsAcknowledgedAndSkipsChatDependentDefault() throws Exception {
+    CallbackTestBot callbackBot = new CallbackTestBot(telegramClient, db, false);
+    callbackBot.silent = silent;
+    callbackBot.onRegister();
+
+    callbackBot.consume(inlineCallbackUpdate("unmatched-inline", false));
+
+    ArgumentCaptor<AnswerCallbackQuery> answer = ArgumentCaptor.forClass(AnswerCallbackQuery.class);
+    verify(telegramClient, times(1)).execute(answer.capture());
+    assertEquals("unmatched-inline", answer.getValue().getCallbackQueryId());
+    assertTrue(callbackBot.defaultChatIds.isEmpty());
+    verify(db, times(1)).commit();
+  }
+
+  @Test
+  void unmatchedInlineCallbackWithoutIdSkipsDefaultWithoutAcknowledging() throws Exception {
+    CallbackTestBot callbackBot = new CallbackTestBot(telegramClient, db, false);
+    callbackBot.silent = silent;
+    callbackBot.onRegister();
+
+    callbackBot.consume(inlineCallbackUpdate(null, false));
+
+    verify(telegramClient, Mockito.never()).execute(any(AnswerCallbackQuery.class));
+    assertTrue(callbackBot.defaultChatIds.isEmpty());
+    verify(db, times(1)).commit();
+  }
+
+  @Test
+  void unmatchedInlineCallbackWithoutDefaultAbilityIsAcknowledged() throws Exception {
+    NoDefaultCallbackBot callbackBot = new NoDefaultCallbackBot(telegramClient, db);
+    callbackBot.onRegister();
+
+    callbackBot.consume(inlineCallbackUpdate("no-default-inline", false));
+
+    ArgumentCaptor<AnswerCallbackQuery> answer = ArgumentCaptor.forClass(AnswerCallbackQuery.class);
+    verify(telegramClient, times(1)).execute(answer.capture());
+    assertEquals("no-default-inline", answer.getValue().getCallbackQueryId());
+    verify(db, times(1)).commit();
+  }
+
+  @Test
+  void explicitlyHandledInlineCallbackIsNotAutomaticallyAcknowledged() throws Exception {
+    CallbackTestBot callbackBot = new CallbackTestBot(telegramClient, db, true);
+    callbackBot.silent = silent;
+    callbackBot.onRegister();
+
+    callbackBot.consume(inlineCallbackUpdate("handled-inline", false));
+
+    verify(telegramClient, Mockito.never()).execute(any(AnswerCallbackQuery.class));
+    assertEquals(1, callbackBot.callbackReplies);
+    assertTrue(callbackBot.defaultChatIds.isEmpty());
+    verify(db, times(1)).commit();
+  }
+
+  @Test
+  void messageBackedCallbacksAndOrdinaryDefaultsKeepTheirChatIds() throws Exception {
+    CallbackTestBot callbackBot = new CallbackTestBot(telegramClient, db, false);
+    callbackBot.silent = silent;
+    callbackBot.onRegister();
+
+    callbackBot.consume(inlineCallbackUpdate("message-backed", true));
+    callbackBot.consume(mockFullUpdate(callbackBot, USER, "ordinary text"));
+
+    assertEquals(Arrays.asList(123L, USER.getId()), callbackBot.defaultChatIds);
+    verify(telegramClient, Mockito.never()).execute(any(AnswerCallbackQuery.class));
+    verify(db, times(2)).commit();
+  }
+
+  private Update inlineCallbackUpdate(String callbackId, boolean messageBacked) {
+    CallbackQuery callbackQuery = new CallbackQuery();
+    callbackQuery.setId(callbackId);
+    callbackQuery.setFrom(User.builder().id(123L).firstName("A").isBot(false).build());
+    callbackQuery.setData("x");
+    callbackQuery.setChatInstance("instance");
+    if (messageBacked) {
+      Message message = new Message();
+      message.setChat(Chat.builder().id(123L).type("private").build());
+      callbackQuery.setMessage(message);
+    } else {
+      callbackQuery.setInlineMessageId("inline-id");
+    }
+
+    Update update = new Update();
+    update.setCallbackQuery(callbackQuery);
+    return update;
+  }
+
+  private static class CallbackTestBot extends AbilityBot {
+    private final boolean handlesCallbacks;
+    private final java.util.List<Long> defaultChatIds = new java.util.ArrayList<>();
+    private int callbackReplies;
+
+    CallbackTestBot(TelegramClient telegramClient, DBContext db, boolean handlesCallbacks) {
+      super(telegramClient, EMPTY, db);
+      this.handlesCallbacks = handlesCallbacks;
+    }
+
+    @Override
+    public long creatorId() {
+      return CREATOR.getId();
+    }
+
+    public Ability defaultAbility() {
+      Ability.AbilityBuilder builder = DefaultBot.getDefaultBuilder()
+          .name(DEFAULT)
+          .input(0)
+          .action(context -> {
+            long chatId = context.chatId();
+            defaultChatIds.add(chatId);
+          });
+      if (handlesCallbacks) {
+        builder.reply(Reply.of((bot, update) -> callbackReplies++, Flag.CALLBACK_QUERY));
+      }
+      return builder.build();
+    }
+  }
+
+  private static class NoDefaultCallbackBot extends AbilityBot {
+    NoDefaultCallbackBot(TelegramClient telegramClient, DBContext db) {
+      super(telegramClient, EMPTY, db);
+    }
+
+    @Override
+    public long creatorId() {
+      return CREATOR.getId();
+    }
   }
 
   @Test

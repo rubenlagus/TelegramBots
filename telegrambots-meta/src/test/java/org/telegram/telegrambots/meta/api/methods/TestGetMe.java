@@ -1,15 +1,14 @@
 package org.telegram.telegrambots.meta.api.methods;
 
 import org.junit.jupiter.api.Test;
-import org.telegram.telegrambots.meta.api.methods.botapimethods.BotApiMethod;
 import org.telegram.telegrambots.meta.api.objects.BotFullInfo;
 import org.telegram.telegrambots.meta.api.objects.User;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiRequestException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.lang.reflect.ParameterizedType;
 import java.io.ObjectStreamClass;
+import java.lang.reflect.ParameterizedType;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -21,50 +20,34 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SuppressWarnings("removal")
-class TestGetMeFullInfo {
+class TestGetMe {
     private static final String GET_ME_RESPONSE = "{\"ok\":true,\"result\":{\"id\":42,\"is_bot\":true,\"first_name\":\"Bot\",\"username\":\"sample_bot\",\"active_usernames\":[\"sample_bot\",\"sample\"],\"can_join_groups\":true,\"can_read_all_group_messages\":false,\"supports_guest_queries\":true,\"supports_inline_queries\":true,\"inline_query_placeholder\":\"Search\",\"needs_inline_query_location\":true,\"can_connect_to_business\":true,\"has_main_web_app\":false,\"has_topics_enabled\":true,\"allows_users_to_create_topics\":false,\"has_topic_sidebar\":true,\"can_manage_bots\":true,\"supports_join_request_queries\":true}}";
     private final JsonMapper mapper = new JsonMapper();
 
     @Test
-    void testTypedAndLegacyRequestsDeserializeCompatibleResults() throws Exception {
-        GetMeFullInfo typedRequest = new GetMeFullInfo();
-        BotFullInfo typedResult = typedRequest.deserializeResponse(GET_ME_RESPONSE);
-        BotApiMethod<User> legacyRequest = new GetMe();
-        User legacyResult = legacyRequest.deserializeResponse(GET_ME_RESPONSE);
+    void testGetMeDeserializesFullBotInfo() throws Exception {
+        GetMe request = new GetMe();
+        BotFullInfo result = request.deserializeResponse(GET_ME_RESPONSE);
 
-        assertEquals(GetMe.PATH, typedRequest.getMethod());
-        assertEquals(User.class, GetMe.class.getMethod("deserializeResponse", String.class).getReturnType());
-        assertEquals(User.class, ((ParameterizedType) GetMe.class.getGenericSuperclass()).getActualTypeArguments()[0]);
-        assertEquals(User.class, legacyResult.getClass());
-        assertBotFields(typedResult);
-        assertEquals(42L, legacyResult.getId());
-        assertTrue(legacyResult.getIsBot());
-        assertEquals("Bot", legacyResult.getFirstName());
-        assertEquals("sample_bot", legacyResult.getUserName());
-        assertTrue(legacyResult.getCanJoinGroups());
-        assertFalse(legacyResult.getCanReadAllGroupMessages());
-        assertTrue(legacyResult.getSupportsGuestQueries());
-        assertTrue(legacyResult.getSupportInlineQueries());
-        JsonNode legacyJson = mapper.readTree(mapper.writeValueAsString(legacyResult));
-        assertFalse(legacyJson.has("active_usernames"));
-        assertFalse(legacyJson.has("inline_query_placeholder"));
-        assertFalse(legacyJson.has("needs_inline_query_location"));
-        assertFalse(legacyJson.has("has_topic_sidebar"));
+        assertEquals(GetMe.PATH, request.getMethod());
+        assertEquals(BotFullInfo.class, GetMe.class.getMethod("deserializeResponse", String.class).getReturnType());
+        assertEquals(BotFullInfo.class, ((ParameterizedType) GetMe.class.getGenericSuperclass()).getActualTypeArguments()[0]);
+        assertInstanceOf(User.class, result);
+        assertBotFields(result);
+        JsonNode json = mapper.readTree(mapper.writeValueAsString(result));
+        assertTrue(json.has("active_usernames"));
+        assertTrue(json.has("inline_query_placeholder"));
+        assertTrue(json.has("needs_inline_query_location"));
+        assertTrue(json.has("has_topic_sidebar"));
     }
 
     @Test
-    void legacyGetMeDeprecationDoesNotCauseRemovalWarnings() {
-        assertTrue(GetMe.class.isAnnotationPresent(Deprecated.class));
-        assertFalse(GetMe.class.getAnnotation(Deprecated.class).forRemoval());
-    }
-
-    @Test
-    void legacyGetMeContinuesCallingOverridableTwoArgumentDeserializer() throws Exception {
-        User sentinel = new User(7L, "Override", true);
+    void getMeContinuesCallingOverridableTwoArgumentDeserializer() throws Exception {
+        BotFullInfo sentinel = BotFullInfo.builder().id(7L).firstName("Override").isBot(true).build();
         GetMe request = new GetMe() {
             @Override
-            public User deserializeResponse(String answer, Class<User> returnClass) {
-                assertEquals(User.class, returnClass);
+            public BotFullInfo deserializeResponse(String answer, Class<BotFullInfo> returnClass) {
+                assertEquals(BotFullInfo.class, returnClass);
                 return sentinel;
             }
         };
@@ -73,30 +56,21 @@ class TestGetMeFullInfo {
     }
 
     @Test
-    void legacyGetMeHonorsTheRequestedResponseClass() throws Exception {
-        User result = new GetMe().deserializeResponse(GET_ME_RESPONSE, User.class);
-
-        assertEquals(User.class, result.getClass());
-        assertEquals(42L, result.getId());
-    }
-
-    @Test
-    void testLegacyGetMeReturnsUserAndBotFullInfoHasStableSerialVersionUid() throws Exception {
+    void testGetMeReturnsBotFullInfoCompatibleWithUserAndBotFullInfoHasStableSerialVersionUid() throws Exception {
         String response = "{\"ok\":true,\"result\":{\"id\":42,\"is_bot\":true,\"first_name\":\"Bot\"}}";
-        User legacyResult = new GetMe().deserializeResponse(response);
-        BotFullInfo fullInfo = new GetMeFullInfo().deserializeResponse(response);
+        BotFullInfo fullInfo = new GetMe().deserializeResponse(response);
+        User user = fullInfo;
 
-        assertEquals(User.class, legacyResult.getClass());
-        assertEquals(new User(42L, "Bot", true), legacyResult);
-        assertEquals(legacyResult, new User(42L, "Bot", true));
-        assertNotEquals(legacyResult, fullInfo);
-        assertNotEquals(fullInfo, legacyResult);
+        assertEquals(BotFullInfo.class, fullInfo.getClass());
+        assertEquals(42L, user.getId());
+        assertEquals("Bot", user.getFirstName());
+        assertTrue(user.getIsBot());
         assertEquals(1L, ObjectStreamClass.lookup(BotFullInfo.class).getSerialVersionUID());
     }
 
     @Test
     void botFullInfoEqualityIncludesEveryNewSetting() throws Exception {
-        BotFullInfo baseline = new GetMeFullInfo().deserializeResponse(GET_ME_RESPONSE);
+        BotFullInfo baseline = new GetMe().deserializeResponse(GET_ME_RESPONSE);
         List<String> changedResponses = List.of(
                 GET_ME_RESPONSE.replace("\"sample\"", "\"changed\""),
                 GET_ME_RESPONSE.replace("\"inline_query_placeholder\":\"Search\"", "\"inline_query_placeholder\":\"Different\""),
@@ -104,15 +78,15 @@ class TestGetMeFullInfo {
                 GET_ME_RESPONSE.replace("\"has_topic_sidebar\":true", "\"has_topic_sidebar\":false"));
 
         for (String changedResponse : changedResponses) {
-            BotFullInfo changed = new GetMeFullInfo().deserializeResponse(changedResponse);
+            BotFullInfo changed = new GetMe().deserializeResponse(changedResponse);
             assertNotEquals(baseline, changed);
             assertEquals(2, new java.util.HashSet<>(List.of(baseline, changed)).size());
         }
     }
 
     @Test
-    void testBotFullInfoSerializationRoundTripPreservesAllSettings() throws Exception {
-        BotFullInfo original = new GetMeFullInfo().deserializeResponse(GET_ME_RESPONSE);
+    void testBotFullInfoJsonRoundTripPreservesAllSettings() throws Exception {
+        BotFullInfo original = new GetMe().deserializeResponse(GET_ME_RESPONSE);
 
         JsonNode json = mapper.readTree(mapper.writeValueAsString(original));
         BotFullInfo roundTrip = mapper.readValue(json.toString(), BotFullInfo.class);
@@ -129,7 +103,7 @@ class TestGetMeFullInfo {
         String response = "{\"ok\":true,\"result\":" + "{"
                 + "\"id\":4503599627370495,\"is_bot\":true,\"first_name\":\"Bot\","
                 + "\"needs_inline_query_location\":false,\"has_topic_sidebar\":false}}";
-        BotFullInfo bot = new GetMeFullInfo().deserializeResponse(response);
+        BotFullInfo bot = new GetMe().deserializeResponse(response);
         JsonNode json = mapper.readTree(mapper.writeValueAsString(bot));
 
         assertEquals(4503599627370495L, bot.getId());
@@ -142,16 +116,13 @@ class TestGetMeFullInfo {
     }
 
     @Test
-    void testTypedAndLegacyRequestsPreserveErrorResponses() {
+    void testGetMePreservesErrorResponses() {
         String errorResponse = "{\"ok\":false,\"error_code\":401,\"description\":\"Unauthorized\"}";
 
-        TelegramApiRequestException typedException = assertThrows(TelegramApiRequestException.class,
-                () -> new GetMeFullInfo().deserializeResponse(errorResponse));
-        TelegramApiRequestException legacyException = assertThrows(TelegramApiRequestException.class,
+        TelegramApiRequestException exception = assertThrows(TelegramApiRequestException.class,
                 () -> new GetMe().deserializeResponse(errorResponse));
 
-        assertEquals(401, typedException.getErrorCode());
-        assertEquals(401, legacyException.getErrorCode());
+        assertEquals(401, exception.getErrorCode());
     }
 
     private void assertBotFields(BotFullInfo botFullInfo) {

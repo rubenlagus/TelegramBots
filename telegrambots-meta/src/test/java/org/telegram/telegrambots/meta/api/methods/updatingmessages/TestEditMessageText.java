@@ -73,17 +73,17 @@ public class TestEditMessageText {
     }
 
     @Test
-    public void testEditInlineMessageRejectsRemoteMediaInRichMessageHtml() {
+    public void testEditInlineMessageAllowsRemoteMediaMarkupInRichMessageHtml() {
         EditMessageText method = EditMessageText.builder()
                 .inlineMessageId("inline_123")
                 .richMessage(InputRichMessage.builder().html("<img src=\"https://example.com/photo.jpg\">").build())
                 .build();
 
-        assertThrows(TelegramApiValidationException.class, method::validate);
+        assertDoesNotThrow(method::validate);
     }
 
     @Test
-    public void testEditInlineMessageRejectsHtmlMediaInRichMessageMarkdown() {
+    public void testEditInlineMessageAllowsHtmlMediaMarkupInRichMessageMarkdown() {
         EditMessageText method = EditMessageText.builder()
                 .inlineMessageId("inline_123")
                 .richMessage(InputRichMessage.builder()
@@ -91,7 +91,41 @@ public class TestEditMessageText {
                         .build())
                 .build();
 
-        assertThrows(TelegramApiValidationException.class, method::validate);
+        assertDoesNotThrow(method::validate);
+    }
+
+    @Test
+    public void testEditInlineMessageAllowsEncodedHtmlMediaMarkup() {
+        EditMessageText method = EditMessageText.builder()
+                .inlineMessageId("inline_123")
+                .richMessage(InputRichMessage.builder().html("<img src='&#104;ttps://example.com/photo.jpg'>").build())
+                .build();
+
+        assertDoesNotThrow(method::validate);
+    }
+
+    @Test
+    public void testEditInlineMessageAllowsEscapedMarkdownImage() {
+        EditMessageText method = EditMessageText.builder()
+                .inlineMessageId("inline_123")
+                .richMessage(InputRichMessage.builder()
+                        .markdown("\\![photo](https://example.com/photo.jpg)")
+                        .build())
+                .build();
+
+        assertDoesNotThrow(method::validate);
+    }
+
+    @Test
+    public void testEditInlineMessageAllowsMarkdownCodeExampleOfMedia() {
+        EditMessageText method = EditMessageText.builder()
+                .inlineMessageId("inline_123")
+                .richMessage(InputRichMessage.builder()
+                        .markdown("`![photo](https://example.com/photo.jpg)`")
+                        .build())
+                .build();
+
+        assertDoesNotThrow(method::validate);
     }
 
     @Test

@@ -31,10 +31,15 @@ import org.telegram.telegrambots.meta.generics.TelegramClient;
 
 import java.io.IOException;
 import java.io.Serializable;
+import java.lang.reflect.Field;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
@@ -45,6 +50,7 @@ import static com.google.common.collect.Sets.newHashSet;
 import static org.apache.commons.lang3.StringUtils.EMPTY;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -608,6 +614,248 @@ public class TestReplyFlow {
     assertEquals(1, bot.oneUseResolverCalls.get(), new HashMap<>(states).toString());
     assertEquals(308, states.get(3007L), new HashMap<>(states).toString());
     assertFalse(states.containsKey("callback-chat-instance:one-use-instance"));
+  }
+
+  @Test
+  void directRootFlowRetainsOneUseResolverThroughNormalMessageContinuation() {
+    AtomicInteger resolverCalls = new AtomicInteger();
+    AtomicInteger completions = new AtomicInteger();
+    Reply completion = Reply.of((unused, update) -> completions.incrementAndGet(), Flag.MESSAGE::test);
+    ReplyFlow flow = ReplyFlow.builder(db, 320)
+        .action((unused, update) -> {})
+        .onlyIf(Flag.CALLBACK_QUERY::test)
+        .callbackQueryChatIdResolver(update -> resolverCalls.getAndIncrement() == 0 ? 3007L : null)
+        .next(completion)
+        .build();
+    Update callback = inlineCallbackQuery("direct-root-one-use", "start");
+
+    assertTrue(flow.isOkFor(callback));
+    flow.actOn(bot, callback);
+
+    Map<Serializable, Integer> states = db.getMap(ReplyFlow.ReplyFlowBuilder.STATES);
+    assertEquals(1, resolverCalls.get());
+    assertEquals(0, pendingSnapshotCount(flow));
+    assertEquals(320, states.get(3007L));
+    assertFalse(states.containsKey(AbilityUtils.getReplyFlowKey(callback)));
+
+    Update message = new Update();
+    message.setMessage(Message.builder()
+        .chat(Chat.builder().id(3007L).type("private").build())
+        .text("continue")
+        .build());
+    Reply statefulCompletion = flow.nextReplies().iterator().next();
+    assertTrue(statefulCompletion.isOkFor(message));
+    statefulCompletion.actOn(bot, message);
+
+    assertEquals(1, completions.get());
+    assertFalse(states.containsKey(3007L));
+  }
+
+  @Test
+  void directNestedReplyRetainsOneUseResolverWhenCompletingParentState() {
+    AtomicInteger resolverCalls = new AtomicInteger();
+    AtomicInteger completions = new AtomicInteger();
+    Reply completion = Reply.of((unused, update) -> completions.incrementAndGet(), Flag.CALLBACK_QUERY::test);
+    ReplyFlow parent = ReplyFlow.builder(db, 321)
+        .action((unused, update) -> {})
+        .onlyIf(Flag.MESSAGE::test)
+        .callbackQueryChatIdResolver(update -> resolverCalls.getAndIncrement() == 0 ? 3008L : null)
+        .next(completion)
+        .build();
+    Update start = new Update();
+    start.setMessage(Message.builder().chat(Chat.builder().id(3008L).type("private").build()).build());
+    parent.actOn(bot, start);
+
+    Reply statefulCompletion = parent.nextReplies().iterator().next();
+    Update callback = inlineCallbackQuery("direct-nested-one-use", "continue");
+    assertTrue(statefulCompletion.isOkFor(callback));
+    statefulCompletion.actOn(bot, callback);
+
+    assertEquals(1, resolverCalls.get());
+    assertEquals(0, pendingSnapshotCount(statefulCompletion));
+    assertEquals(1, completions.get());
+    assertFalse(db.<Serializable, Integer>getMap(ReplyFlow.ReplyFlowBuilder.STATES).containsKey(3008L));
+  }
+
+  @Test
+  void directTerminalNestedFlowRetainsOneUseResolverAndClearsParentState() {
+    AtomicInteger resolverCalls = new AtomicInteger();
+    AtomicInteger terminalActions = new AtomicInteger();
+    ReplyFlow terminal = ReplyFlow.builder(db, 323)
+        .action((unused, update) -> terminalActions.incrementAndGet())
+        .onlyIf(Flag.CALLBACK_QUERY::test)
+        .build();
+    ReplyFlow parent = ReplyFlow.builder(db, 322)
+        .action((unused, update) -> {})
+        .onlyIf(Flag.MESSAGE::test)
+        .callbackQueryChatIdResolver(update -> resolverCalls.getAndIncrement() == 0 ? 3009L : null)
+        .next(terminal)
+        .build();
+    Update start = new Update();
+    start.setMessage(Message.builder().chat(Chat.builder().id(3009L).type("private").build()).build());
+    parent.actOn(bot, start);
+
+    Reply statefulTerminal = parent.nextReplies().iterator().next();
+    Update callback = inlineCallbackQuery("direct-terminal-one-use", "finish");
+    assertTrue(statefulTerminal.isOkFor(callback));
+    statefulTerminal.actOn(bot, callback);
+
+    assertEquals(1, resolverCalls.get());
+    assertEquals(0, pendingSnapshotCount(statefulTerminal));
+    assertEquals(1, terminalActions.get());
+    assertFalse(db.<Serializable, Integer>getMap(ReplyFlow.ReplyFlowBuilder.STATES).containsKey(3009L));
+  }
+
+  @Test
+  void directSnapshotsAreIsolatedForEqualUpdateObjectsAndInterleavedActions() {
+    AtomicInteger resolverCalls = new AtomicInteger();
+    ReplyFlow flow = ReplyFlow.builder(db, 324)
+        .action((unused, update) -> {})
+        .onlyIf(Flag.CALLBACK_QUERY::test)
+        .callbackQueryChatIdResolver(update -> resolverCalls.incrementAndGet() == 1 ? 3011L : 3012L)
+        .next(Reply.of((unused, update) -> {}, Flag.MESSAGE::test))
+        .build();
+    Update first = inlineCallbackQuery("equal-update", "start");
+    Update second = inlineCallbackQuery("equal-update", "start");
+
+    assertEquals(first, second);
+    assertTrue(flow.isOkFor(first));
+    assertTrue(flow.isOkFor(second));
+    assertEquals(2, pendingSnapshotCount(flow));
+    assertNoSnapshotFieldRetainsUpdate(flow);
+
+    flow.actOn(bot, second);
+    flow.actOn(bot, first);
+
+    Map<Serializable, Integer> states = db.getMap(ReplyFlow.ReplyFlowBuilder.STATES);
+    assertEquals(2, resolverCalls.get());
+    assertEquals(324, states.get(3011L));
+    assertEquals(324, states.get(3012L));
+    assertEquals(0, pendingSnapshotCount(flow));
+  }
+
+  @Test
+  void failedDirectMatchDoesNotRetainAResolutionSnapshot() {
+    AtomicInteger resolverCalls = new AtomicInteger();
+    ReplyFlow parent = ReplyFlow.builder(db, 325)
+        .action((unused, update) -> {})
+        .onlyIf(Flag.MESSAGE::test)
+        .callbackQueryChatIdResolver(update -> {
+          resolverCalls.incrementAndGet();
+          return 3013L;
+        })
+        .next(Reply.of((unused, update) -> {}, update -> Flag.CALLBACK_QUERY.test(update)
+            && "continue".equals(update.getCallbackQuery().getData())))
+        .build();
+    Update start = new Update();
+    start.setMessage(Message.builder().chat(Chat.builder().id(3013L).type("private").build()).build());
+    parent.actOn(bot, start);
+
+    Reply statefulReply = parent.nextReplies().iterator().next();
+    assertFalse(statefulReply.isOkFor(inlineCallbackQuery("failed-match", "wrong-data")));
+
+    assertEquals(1, resolverCalls.get());
+    assertEquals(0, pendingSnapshotCount(statefulReply));
+  }
+
+  @Test
+  void directActionExceptionClearsSnapshotAndRestoresThreadScope() {
+    AtomicInteger resolverCalls = new AtomicInteger();
+    ReplyFlow flow = ReplyFlow.builder(db, 326)
+        .action((unused, update) -> {
+          throw new IllegalStateException("expected test failure");
+        })
+        .onlyIf(Flag.CALLBACK_QUERY::test)
+        .callbackQueryChatIdResolver(update -> {
+          resolverCalls.incrementAndGet();
+          return 3014L;
+        })
+        .next(Reply.of((unused, update) -> {}, Flag.MESSAGE::test))
+        .build();
+    Update callback = inlineCallbackQuery("throwing-action", "start");
+
+    assertTrue(flow.isOkFor(callback));
+    assertEquals(1, pendingSnapshotCount(flow));
+    assertThrows(IllegalStateException.class, () -> flow.actOn(bot, callback));
+
+    assertEquals(1, resolverCalls.get());
+    assertEquals(0, pendingSnapshotCount(flow));
+    assertFalse(AbilityUtils.hasReplyFlowKeyScope(callback));
+  }
+
+  @Test
+  void concurrentDirectMatchesKeepResolutionSnapshotsPerUpdate() throws Exception {
+    AtomicInteger resolverCalls = new AtomicInteger();
+    ReplyFlow flow = ReplyFlow.builder(db, 327)
+        .action((unused, update) -> {})
+        .onlyIf(Flag.CALLBACK_QUERY::test)
+        .callbackQueryChatIdResolver(update -> {
+          resolverCalls.incrementAndGet();
+          return "first".equals(update.getCallbackQuery().getData()) ? 3015L : 3016L;
+        })
+        .next(Reply.of((unused, update) -> {}, Flag.MESSAGE::test))
+        .build();
+    Update first = inlineCallbackQuery("concurrent-first", "first");
+    Update second = inlineCallbackQuery("concurrent-second", "second");
+    CountDownLatch matched = new CountDownLatch(2);
+    CountDownLatch execute = new CountDownLatch(1);
+    ExecutorService executor = Executors.newFixedThreadPool(2);
+
+    try {
+      var firstAction = executor.submit(() -> {
+        directMatchAndWait(flow, first, matched, execute);
+        return null;
+      });
+      var secondAction = executor.submit(() -> {
+        directMatchAndWait(flow, second, matched, execute);
+        return null;
+      });
+      assertTrue(matched.await(5, TimeUnit.SECONDS));
+      execute.countDown();
+      firstAction.get(5, TimeUnit.SECONDS);
+      secondAction.get(5, TimeUnit.SECONDS);
+    } finally {
+      executor.shutdownNow();
+    }
+
+    Map<Serializable, Integer> states = db.getMap(ReplyFlow.ReplyFlowBuilder.STATES);
+    assertEquals(2, resolverCalls.get());
+    assertEquals(327, states.get(3015L));
+    assertEquals(327, states.get(3016L));
+    assertEquals(0, pendingSnapshotCount(flow));
+  }
+
+  private void directMatchAndWait(ReplyFlow flow, Update update, CountDownLatch matched, CountDownLatch execute)
+      throws InterruptedException {
+    assertTrue(flow.isOkFor(update));
+    matched.countDown();
+    if (!execute.await(5, TimeUnit.SECONDS)) {
+      throw new IllegalStateException("Timed out waiting to execute matched reply");
+    }
+    flow.actOn(bot, update);
+  }
+
+  private int pendingSnapshotCount(Reply reply) {
+    try {
+      Field snapshots = Reply.class.getDeclaredField("matchedReplyFlowKeys");
+      snapshots.setAccessible(true);
+      return ((Map<?, ?>) snapshots.get(reply)).size();
+    } catch (ReflectiveOperationException exception) {
+      throw new AssertionError(exception);
+    }
+  }
+
+  private void assertNoSnapshotFieldRetainsUpdate(Reply reply) {
+    try {
+      Field snapshots = Reply.class.getDeclaredField("matchedReplyFlowKeys");
+      snapshots.setAccessible(true);
+      Object snapshot = ((Map<?, ?>) snapshots.get(reply)).values().iterator().next();
+      for (Field field : snapshot.getClass().getDeclaredFields()) {
+        assertFalse(Update.class.isAssignableFrom(field.getType()));
+      }
+    } catch (ReflectiveOperationException exception) {
+      throw new AssertionError(exception);
+    }
   }
 
   @Test

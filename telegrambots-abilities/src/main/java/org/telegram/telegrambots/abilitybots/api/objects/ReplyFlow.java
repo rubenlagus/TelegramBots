@@ -139,6 +139,7 @@ public class ReplyFlow extends Reply {
       });
 
       Reply statefulReply = new Reply(statefulConditions, statefulAction, nextReply.name());
+      statefulReply.configureReplyFlow(db);
       nextReplies.add(statefulReply);
       return this;
     }
@@ -150,6 +151,7 @@ public class ReplyFlow extends Reply {
 
       ReplyFlow statefulReplyFlow = new ReplyFlow(statefulConditions, nextReplyFlow.action(), nextReplyFlow.nextReplies(),
           nextReplyFlow.name(), nextReplyFlow.callbackQueryChatIdResolver);
+      statefulReplyFlow.configureReplyFlow(db);
       nextReplies.add(statefulReplyFlow);
       return this;
     }
@@ -209,7 +211,9 @@ public class ReplyFlow extends Reply {
         }
       };
 
-      return new ReplyFlow(flowConditions, statefulAction, nextReplies, name, callbackQueryChatIdResolver);
+      ReplyFlow replyFlow = new ReplyFlow(flowConditions, statefulAction, nextReplies, name, callbackQueryChatIdResolver);
+      replyFlow.configureReplyFlow(db);
+      return replyFlow;
     }
 
     @NotNull

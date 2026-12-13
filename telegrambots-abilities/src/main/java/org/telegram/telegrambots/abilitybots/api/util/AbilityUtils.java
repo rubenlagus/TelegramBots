@@ -414,6 +414,27 @@ public final class AbilityUtils {
     return new ReplyFlowKeyScope(previous);
   }
 
+  public static boolean hasReplyFlowKeyScope(Update update) {
+    ReplyFlowKeyContext context = REPLY_FLOW_KEY_CONTEXT.get();
+    return context != null && context.update == update;
+  }
+
+  public static ReplyFlowKeySnapshot snapshotReplyFlowKey(Update update) {
+    ReplyFlowKeyContext context = REPLY_FLOW_KEY_CONTEXT.get();
+    return context != null && context.update == update ? new ReplyFlowKeySnapshot(context) : null;
+  }
+
+  public static ReplyFlowKeyScope restoreReplyFlowKey(Update update, ReplyFlowKeySnapshot snapshot) {
+    ReplyFlowKeyContext previous = REPLY_FLOW_KEY_CONTEXT.get();
+    ReplyFlowKeyContext context = new ReplyFlowKeyContext(update);
+    context.key = snapshot.key;
+    context.candidateKey = snapshot.candidateKey;
+    context.resolvedChatIds.putAll(snapshot.resolvedChatIds);
+    context.chatIdsByInstance = snapshot.chatIdsByInstance;
+    REPLY_FLOW_KEY_CONTEXT.set(context);
+    return new ReplyFlowKeyScope(previous);
+  }
+
   public static void commitReplyFlowKey(Update update) {
     ReplyFlowKeyContext context = REPLY_FLOW_KEY_CONTEXT.get();
     if (context != null && context.update == update && context.key == null) {
@@ -515,6 +536,20 @@ public final class AbilityUtils {
 
     private ReplyFlowKeyContext(Update update) {
       this.update = update;
+    }
+  }
+
+  public static final class ReplyFlowKeySnapshot {
+    private final Serializable key;
+    private final Serializable candidateKey;
+    private final Map<Function<Update, Long>, Long> resolvedChatIds;
+    private final Map<String, Long> chatIdsByInstance;
+
+    private ReplyFlowKeySnapshot(ReplyFlowKeyContext context) {
+      key = context.key;
+      candidateKey = context.candidateKey;
+      resolvedChatIds = new IdentityHashMap<>(context.resolvedChatIds);
+      chatIdsByInstance = context.chatIdsByInstance;
     }
   }
 

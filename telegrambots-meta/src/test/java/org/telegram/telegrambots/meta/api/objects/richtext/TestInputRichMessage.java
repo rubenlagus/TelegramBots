@@ -304,25 +304,25 @@ public class TestInputRichMessage {
     }
 
     @Test
-    public void testInlineRichMessageRejectsRemoteMediaInHtml() {
+    public void testInlineRichMessageAcceptsRemoteMediaMarkupInHtml() {
         InputRichMessageContent content = InputRichMessageContent.builder()
                 .richMessage(InputRichMessage.builder().html("<img src=\"https://example.com/photo.jpg\">").build())
                 .build();
 
-        assertThrows(TelegramApiValidationException.class, content::validate);
+        assertDoesNotThrow(content::validate);
     }
 
     @Test
-    public void testInlineRichMessageRejectsRemoteMediaInMarkdown() {
+    public void testInlineRichMessageAcceptsRemoteMediaMarkupInMarkdown() {
         InputRichMessageContent content = InputRichMessageContent.builder()
                 .richMessage(InputRichMessage.builder().markdown("![photo](https://example.com/photo.jpg)").build())
                 .build();
 
-        assertThrows(TelegramApiValidationException.class, content::validate);
+        assertDoesNotThrow(content::validate);
     }
 
     @Test
-    public void testInlineRichMessageRejectsRemoteDocumentInHtmlAndHtmlMediaInMarkdown() {
+    public void testInlineRichMessageAcceptsDocumentAndHtmlMediaMarkup() {
         InputRichMessageContent htmlContent = InputRichMessageContent.builder()
                 .richMessage(InputRichMessage.builder().html("<tg-document src=\"https://example.com/a.zip\">File</tg-document>").build())
                 .build();
@@ -330,8 +330,8 @@ public class TestInputRichMessage {
                 .richMessage(InputRichMessage.builder().markdown("<tg-collage><img src=\"https://example.com/a.jpg\"></tg-collage>").build())
                 .build();
 
-        assertThrows(TelegramApiValidationException.class, htmlContent::validate);
-        assertThrows(TelegramApiValidationException.class, markdownContent::validate);
+        assertDoesNotThrow(htmlContent::validate);
+        assertDoesNotThrow(markdownContent::validate);
     }
 
     @Test
@@ -350,18 +350,18 @@ public class TestInputRichMessage {
     }
 
     @Test
-    public void testDraftRejectsRemoteMediaInRichMessageHtml() {
+    public void testDraftAcceptsRemoteMediaMarkupInRichMessageHtml() {
         SendRichMessageDraft draft = SendRichMessageDraft.builder()
                 .chatId(1L)
                 .draftId(1)
                 .richMessage(InputRichMessage.builder().html("<img src=\"https://example.com/photo.jpg\">").build())
                 .build();
 
-        assertThrows(TelegramApiValidationException.class, draft::validate);
+        assertDoesNotThrow(draft::validate);
     }
 
     @Test
-    public void testDraftRejectsRemoteDocumentInRichMessageMarkdown() {
+    public void testDraftAcceptsRemoteDocumentMarkupInRichMessageMarkdown() {
         SendRichMessageDraft draft = SendRichMessageDraft.builder()
                 .chatId(1L)
                 .draftId(1)
@@ -370,7 +370,7 @@ public class TestInputRichMessage {
                         .build())
                 .build();
 
-        assertThrows(TelegramApiValidationException.class, draft::validate);
+        assertDoesNotThrow(draft::validate);
     }
 
     @Test
@@ -584,5 +584,48 @@ public class TestInputRichMessage {
         assertDoesNotThrow(message::validate);
         assertEquals(1, message.getMedia().size());
         assertEquals("pic1", message.getMedia().get(0).getId());
+    }
+
+    @Test
+    public void testInlineRichMessageDoesNotParseMarkupForMediaReferences() {
+        assertInlineRichMessageAllowed(InputRichMessage.builder()
+                .markdown("![photo](https://example.com/photo.jpg)")
+                .build());
+        assertInlineRichMessageAllowed(InputRichMessage.builder()
+                .markdown("![photo][remote]\n\n[remote]: https://example.com/photo.jpg")
+                .build());
+        assertInlineRichMessageAllowed(InputRichMessage.builder()
+                .markdown("<tg-collage><img src='attach://photo'></tg-collage>")
+                .build());
+        assertInlineRichMessageAllowed(InputRichMessage.builder()
+                .html("<img alt='photo' src=&#104;ttps://example.com/photo.jpg>")
+                .build());
+        assertInlineRichMessageAllowed(InputRichMessage.builder()
+                .html("<video controls><source type='video/mp4' src=\"https&#58;//example.com/video.mp4\"></video>")
+                .build());
+    }
+
+    @Test
+    public void testInlineRichMessageAllowsEscapedAndCodeMediaExamples() {
+        assertInlineRichMessageAllowed(InputRichMessage.builder()
+                .markdown("\\![photo](https://example.com/photo.jpg)")
+                .build());
+        assertInlineRichMessageAllowed(InputRichMessage.builder()
+                .markdown("`![photo](https://example.com/photo.jpg)`\n\n````\n<img src=\"https://example.com/photo.jpg\">\n````")
+                .build());
+        assertInlineRichMessageAllowed(InputRichMessage.builder()
+                .html("<!-- <img src='https://example.com/photo.jpg'> -->&lt;img src='https://example.com/photo.jpg'&gt;")
+                .build());
+        assertInlineRichMessageAllowed(InputRichMessage.builder()
+                .html("<div data-src='https://example.com/photo.jpg'>description</div>")
+                .build());
+        assertInlineRichMessageAllowed(InputRichMessage.builder()
+                .html("<img src='tg://photo?id=pic1'>")
+                .media(List.of(new InputRichMessageMedia("pic1", new InputMediaPhoto("fileId"))))
+                .build());
+    }
+
+    private void assertInlineRichMessageAllowed(InputRichMessage message) {
+        assertDoesNotThrow(() -> InputRichMessageContent.builder().richMessage(message).build().validate());
     }
 }

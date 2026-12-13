@@ -33,6 +33,7 @@ import java.util.regex.Pattern;
  * @version 10.2
  * Describes a rich message to be sent.
  * Exactly one of the fields html, markdown, or blocks must be used.
+ * HTML and Markdown are passed through without local media-reference parsing; Telegram validates markup contents.
  */
 @EqualsAndHashCode(callSuper = false)
 @Getter

@@ -216,6 +216,7 @@ public abstract class BaseAbilityBot implements AbilityExtension, LongPollingSin
                 .filter(this::checkBlacklist)
                 .map(this::addUser)
                 .filter(this::filterReply)
+                .filter(this::skipUnhandledChatlessCallback)
                 .filter(this::hasUser)
                 .map(this::getAbility)
                 .filter(this::validateAbility)
@@ -674,6 +675,14 @@ public abstract class BaseAbilityBot implements AbilityExtension, LongPollingSin
             return true;
         }
         return false;
+    }
+
+    private boolean skipUnhandledChatlessCallback(Update update) {
+        if (Flag.CALLBACK_QUERY.test(update) && getChatId(update) == null) {
+            answerCallbackQuery(update);
+            return false;
+        }
+        return true;
     }
 
     boolean validateAbility(Trio<Update, Ability, String[]> trio) {

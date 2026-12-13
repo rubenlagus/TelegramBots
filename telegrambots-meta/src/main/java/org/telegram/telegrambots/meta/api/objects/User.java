@@ -13,7 +13,7 @@ import lombok.ToString;
 import lombok.experimental.SuperBuilder;
 import lombok.extern.jackson.Jacksonized;
 import org.telegram.telegrambots.meta.api.interfaces.BotApiObject;
-import org.telegram.telegrambots.meta.api.methods.GetMeFullInfo;
+import org.telegram.telegrambots.meta.api.methods.GetMe;
 
 /**
  * This object represents a Telegram user or bot.
@@ -170,7 +170,7 @@ public class User implements BotApiObject {
     private Boolean supportsJoinRequestQueries;
 
     /**
-     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMe} to retrieve them.
      */
     @Deprecated
     public Boolean getCanJoinGroups() {
@@ -178,7 +178,7 @@ public class User implements BotApiObject {
     }
 
     /**
-     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMe} to retrieve them.
      */
     @Deprecated
     public void setCanJoinGroups(Boolean canJoinGroups) {
@@ -186,7 +186,7 @@ public class User implements BotApiObject {
     }
 
     /**
-     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMe} to retrieve them.
      */
     @Deprecated
     public Boolean getCanReadAllGroupMessages() {
@@ -194,7 +194,7 @@ public class User implements BotApiObject {
     }
 
     /**
-     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMe} to retrieve them.
      */
     @Deprecated
     public void setCanReadAllGroupMessages(Boolean canReadAllGroupMessages) {
@@ -202,7 +202,7 @@ public class User implements BotApiObject {
     }
 
     /**
-     * @deprecated Bot settings are available on {@link BotFullInfo#getSupportsInlineQueries()}. Use {@link GetMeFullInfo} to retrieve them.
+     * @deprecated Bot settings are available on {@link BotFullInfo#getSupportsInlineQueries()}. Use {@link GetMe} to retrieve them.
      */
     @Deprecated
     public Boolean getSupportInlineQueries() {
@@ -210,7 +210,7 @@ public class User implements BotApiObject {
     }
 
     /**
-     * @deprecated Bot settings are available on {@link BotFullInfo#getSupportsInlineQueries()}. Use {@link GetMeFullInfo} to retrieve them.
+     * @deprecated Bot settings are available on {@link BotFullInfo#getSupportsInlineQueries()}. Use {@link GetMe} to retrieve them.
      */
     @Deprecated
     public void setSupportInlineQueries(Boolean supportInlineQueries) {
@@ -218,7 +218,7 @@ public class User implements BotApiObject {
     }
 
     /**
-     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMe} to retrieve them.
      */
     @Deprecated
     public Boolean getCanConnectToBusiness() {
@@ -226,7 +226,7 @@ public class User implements BotApiObject {
     }
 
     /**
-     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMe} to retrieve them.
      */
     @Deprecated
     public void setCanConnectToBusiness(Boolean canConnectToBusiness) {
@@ -234,7 +234,7 @@ public class User implements BotApiObject {
     }
 
     /**
-     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMe} to retrieve them.
      */
     @Deprecated
     public Boolean getHasMainWebApp() {
@@ -242,7 +242,7 @@ public class User implements BotApiObject {
     }
 
     /**
-     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMe} to retrieve them.
      */
     @Deprecated
     public void setHasMainWebApp(Boolean hasMainWebApp) {
@@ -250,7 +250,7 @@ public class User implements BotApiObject {
     }
 
     /**
-     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMe} to retrieve them.
      */
     @Deprecated
     public Boolean getHasTopicsEnabled() {
@@ -258,7 +258,7 @@ public class User implements BotApiObject {
     }
 
     /**
-     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMe} to retrieve them.
      */
     @Deprecated
     public void setHasTopicsEnabled(Boolean hasTopicsEnabled) {
@@ -266,7 +266,7 @@ public class User implements BotApiObject {
     }
 
     /**
-     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMe} to retrieve them.
      */
     @Deprecated
     public Boolean getAllowsUsersToCreateTopics() {
@@ -274,7 +274,7 @@ public class User implements BotApiObject {
     }
 
     /**
-     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMe} to retrieve them.
      */
     @Deprecated
     public void setAllowsUsersToCreateTopics(Boolean allowsUsersToCreateTopics) {
@@ -282,7 +282,7 @@ public class User implements BotApiObject {
     }
 
     /**
-     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMe} to retrieve them.
      */
     @Deprecated
     public Boolean getCanManageBots() {
@@ -290,7 +290,7 @@ public class User implements BotApiObject {
     }
 
     /**
-     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMe} to retrieve them.
      */
     @Deprecated
     public void setCanManageBots(Boolean canManageBots) {
@@ -298,7 +298,7 @@ public class User implements BotApiObject {
     }
 
     /**
-     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMe} to retrieve them.
      */
     @Deprecated
     public Boolean getSupportsGuestQueries() {
@@ -306,7 +306,7 @@ public class User implements BotApiObject {
     }
 
     /**
-     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMe} to retrieve them.
      */
     @Deprecated
     public void setSupportsGuestQueries(Boolean supportsGuestQueries) {
@@ -314,7 +314,7 @@ public class User implements BotApiObject {
     }
 
     /**
-     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMe} to retrieve them.
      */
     @Deprecated
     public Boolean getSupportsJoinRequestQueries() {
@@ -322,7 +322,7 @@ public class User implements BotApiObject {
     }
 
     /**
-     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMeFullInfo} to retrieve them.
+     * @deprecated Bot settings are available on {@link BotFullInfo}. Use {@link GetMe} to retrieve them.
      */
     @Deprecated
     public void setSupportsJoinRequestQueries(Boolean supportsJoinRequestQueries) {
