@@ -988,7 +988,7 @@ public class OkHttpTelegramClient extends AbstractTelegramClient {
         }
     }
 
-    private HttpUrl buildFileUrl(String filePath) {
+    private HttpUrl buildFileUrl(@NonNull String filePath) {
         HttpUrl.Builder builder = new HttpUrl
                 .Builder()
                 .scheme(telegramUrl.getSchema())
