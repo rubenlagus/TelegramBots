@@ -73,9 +73,9 @@ public final class SendMessageResult implements Serializable {
                 }
                 return callbackSuccess();
             }
-            if (method instanceof CallbackReplyMethod && callbackOnlyExpected) {
-                throw new TelegramApiRequestException("Unable to deserialize response: expected true");
-            }
+            // A callback-only reply is answered with true, but Telegram returns the sent ephemeral
+            // message instead when the bot is not an administrator of the chat, so a message result
+            // is valid here too and must be parsed as such.
             if (result == null || !result.isObject() || !result.path("message_id").isIntegralNumber()
                     || !result.path("date").isIntegralNumber() || !result.path("chat").isObject()) {
                 throw new TelegramApiRequestException("Unable to deserialize response: expected a message or true");
