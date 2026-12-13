@@ -273,6 +273,31 @@ public class TestTelegramBotsLongPollingApplicationIntegration {
     }
 
     @Test
+    public void testPollingContinuesWhenConsumerThrowsUnexpectedException() {
+        try {
+            List<Update> updateReceived = new ArrayList<>();
+
+            Dispatcher dispatcher = getDispatcher(List.of(getFakeUpdates1(), getFakeUpdates2()));
+            webServer.setDispatcher(dispatcher);
+
+            application.registerBot("TOKEN",
+                    () -> telegramUrl,
+                    new DefaultGetUpdatesGenerator(),
+                    (LongPollingUpdateConsumer) updates -> updates.forEach(update -> {
+                        if (update.getUpdateId() == 1) {
+                            throw new IllegalStateException("Simulated consumer failure");
+                        }
+                        updateReceived.add(update);
+                    }));
+
+            await().atMost(10, TimeUnit.SECONDS)
+                    .until(() -> updateReceived.stream().anyMatch(update -> update.getUpdateId() == 4));
+        } catch (Exception e) {
+            fail(e);
+        }
+    }
+
+    @Test
     public void testWhenErrorResponseBackOffIsExecuted() {
         try {
             List<Update> updateReceived = new ArrayList<>();

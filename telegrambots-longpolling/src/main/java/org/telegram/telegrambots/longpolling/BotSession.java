@@ -131,6 +131,10 @@ public class BotSession implements AutoCloseable {
                 }
             } catch (TelegramApiException  e) {
                 log.error(e.getLocalizedMessage(), e);
+            } catch (RuntimeException e) {
+                // An exception escaping this task would make the scheduled executor suppress all future
+                // executions, silently stopping the bot from receiving updates
+                log.error("Unexpected error while processing updates, polling will continue", e);
             }
         }, 1, 1, TimeUnit.MICROSECONDS);
     }
