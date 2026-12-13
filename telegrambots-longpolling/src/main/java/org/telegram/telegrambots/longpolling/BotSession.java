@@ -111,18 +111,16 @@ public class BotSession implements AutoCloseable {
                 backOff.reset();
                 // Handle updates
                 if (!updates.isEmpty()) {
-                    int lastId = lastReceivedUpdate.get();
-                    updates.removeIf(update -> update.getUpdateId() <= lastId);
-                    log.debug("{} updates left after filter by last received {}", updates.size(), lastId);
-
-                    int maxUpdateId = lastId;
-                    for (Update update : updates) {
-                        maxUpdateId = Math.max(maxUpdateId, update.getUpdateId());
-                    }
-
-                    lastReceivedUpdate.set(maxUpdateId);
-                    log.debug("New value for last received: {}", maxUpdateId);
+                    updates.removeIf(x -> x.getUpdateId() <= lastReceivedUpdate.get());
+                    log.debug("{} updates left after filter by last received {}", updates.size(), lastReceivedUpdate.get());
                     updatesConsumer.consume(updates);
+                    // Only commit the offset after the consumer has processed the batch successfully,
+                    // otherwise failed updates would be discarded on the next poll
+                    lastReceivedUpdate.set(updates.parallelStream()
+                            .mapToInt(Update::getUpdateId)
+                            .max()
+                            .orElse( lastReceivedUpdate.get()));
+                    log.debug("New value for last received: {}", lastReceivedUpdate.get());
                 }
             } catch (TelegramApiErrorResponseException e) {
                 long backOffMillis = backOff.nextBackOffMillis();
@@ -135,6 +133,10 @@ public class BotSession implements AutoCloseable {
                 }
             } catch (TelegramApiException  e) {
                 log.error(e.getLocalizedMessage(), e);
+            } catch (RuntimeException e) {
+                // An exception escaping this task would make the scheduled executor suppress all future
+                // executions, silently stopping the bot from receiving updates
+                log.error("Unexpected error while processing updates, polling will continue", e);
             }
         }, 1, 1, TimeUnit.MICROSECONDS);
     }
