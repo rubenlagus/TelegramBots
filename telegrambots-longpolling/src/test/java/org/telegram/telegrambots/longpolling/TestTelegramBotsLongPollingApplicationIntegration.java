@@ -24,6 +24,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -273,25 +274,29 @@ public class TestTelegramBotsLongPollingApplicationIntegration {
     }
 
     @Test
-    public void testPollingContinuesWhenConsumerThrowsUnexpectedException() {
+    public void testPollingContinuesAndUpdatesAreRetriedWhenConsumerThrowsUnexpectedException() {
         try {
             List<Update> updateReceived = new ArrayList<>();
+            AtomicBoolean firstAttempt = new AtomicBoolean(true);
 
-            Dispatcher dispatcher = getDispatcher(List.of(getFakeUpdates1(), getFakeUpdates2()));
+            Dispatcher dispatcher = getDispatcher(List.of(getFakeUpdates1(), getFakeUpdates1(), getFakeUpdates2()));
             webServer.setDispatcher(dispatcher);
 
             application.registerBot("TOKEN",
                     () -> telegramUrl,
                     new DefaultGetUpdatesGenerator(),
-                    (LongPollingUpdateConsumer) updates -> updates.forEach(update -> {
-                        if (update.getUpdateId() == 1) {
+                    (LongPollingUpdateConsumer) updates -> {
+                        if (firstAttempt.getAndSet(false)) {
                             throw new IllegalStateException("Simulated consumer failure");
                         }
-                        updateReceived.add(update);
-                    }));
+                        updateReceived.addAll(updates);
+                    });
 
             await().atMost(10, TimeUnit.SECONDS)
-                    .until(() -> updateReceived.stream().anyMatch(update -> update.getUpdateId() == 4));
+                    .until(() -> updateReceived.stream()
+                            .map(Update::getUpdateId)
+                            .collect(Collectors.toSet())
+                            .containsAll(List.of(1, 2, 3, 4)));
         } catch (Exception e) {
             fail(e);
         }
