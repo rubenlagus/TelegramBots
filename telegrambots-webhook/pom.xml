@@ -47,7 +47,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
-        <javalin.version>7.2.2</javalin.version>
+        <javalin.version>7.3.0</javalin.version>
         <log4j.version>2.18.0</log4j.version>
     </properties>
 
@@ -107,7 +107,7 @@
         <dependency>
             <groupId>ch.qos.logback</groupId>
             <artifactId>logback-classic</artifactId>
-            <version>1.5.18</version>
+            <version>1.6.8</version>
             <scope>test</scope>
         </dependency>
     </dependencies>

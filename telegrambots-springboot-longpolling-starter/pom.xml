@@ -61,7 +61,7 @@
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
         <telegrambots.version>10.4.0</telegrambots.version>
-        <spring.version>3.5.5</spring.version>
+        <spring.version>3.5.16</spring.version>
     </properties>
 
     <dependencyManagement>
