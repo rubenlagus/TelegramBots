@@ -55,6 +55,9 @@ public class PromoteChatMember extends BotApiMethodBoolean {
     private static final String CAN_POST_STORIES_FIELD = "can_post_stories";
     private static final String CAN_EDIT_STORIES_FIELD = "can_edit_stories";
     private static final String CAN_DELETE_STORIES_FIELD = "can_delete_stories";
+    private static final String CAN_MANAGE_DIRECT_MESSAGES_FIELD = "can_manage_direct_messages";
+    private static final String CAN_MANAGE_TAGS_FIELD = "can_manage_tags";
+    private static final String CAN_SEND_WELCOME_MESSAGES_FIELD = "can_send_welcome_messages";
 
     @JsonProperty(CHATID_FIELD)
     @NonNull
@@ -64,16 +67,26 @@ public class PromoteChatMember extends BotApiMethodBoolean {
     private Long userId; ///< Required. Unique identifier of the target user
     @JsonProperty(CANCHANGEINFORMATION_FIELD)
     private Boolean canChangeInformation; ///< Optional. Pass True, if the administrator can change chat title, photo and other settings
+    /**
+     * Optional.
+     * Pass True if the administrator can post messages in the channel, approve suggested posts, 
+     * or access channel statistics; for channels only
+     */
     @JsonProperty(CANPOSTMESSAGES_FIELD)
-    private Boolean canPostMessages; ///< Optional. Pass True, if the administrator can create channel posts, channels only
+    private Boolean canPostMessages;
     @JsonProperty(CANEDITMESSAGES_FIELD)
     private Boolean canEditMessages; ///< Optional. Pass True, if the administrator can edit messages of other users, channels only
     @JsonProperty(CANDELETEMESSAGES_FIELD)
     private Boolean canDeleteMessages; ///< Optional. Pass True, if the administrator can delete messages of other users
     @JsonProperty(CANINVITEUSERS_FIELD)
     private Boolean canInviteUsers; ///< Optional. Pass True, if the administrator can invite new users to the chat
+    /**
+     * Optional.
+     * Pass True if the administrator can restrict, ban or unban chat members, or access supergroup statistics.
+     * For backward compatibility, defaults to True for promotions of channel administrators
+     */
     @JsonProperty(CANRESTRICTMEMBERS_FIELD)
-    private Boolean canRestrictMembers; ///< Optional. Pass True, if the administrator can restrict, ban or unban chat members
+    private Boolean canRestrictMembers;
     @JsonProperty(CANPINMESSAGES_FIELD)
     private Boolean canPinMessages; ///< Optional. Pass True, if the administrator can pin messages
     @JsonProperty(CANPROMOTEMEMBERS_FIELD)
@@ -83,10 +96,9 @@ public class PromoteChatMember extends BotApiMethodBoolean {
     /**
      * Optional
      *
-     * Pass True, if the administrator can access the chat event log, chat statistics, message statistics in channels,
-     * see channel members, see anonymous administrators in supergoups and ignore slow mode.
-     *
-     * Implied by any other administrator privilege
+     * Pass True if the administrator can access the chat event log, get boost list, see hidden supergroup 
+     * and channel members, report spam messages, ignore slow mode, and send messages to the chat 
+     * without paying Telegram Stars. Implied by any other administrator privilege.
      */
     @JsonProperty(CAN_MANAGE_CHAT_FIELD)
     private Boolean canManageChat;
@@ -121,6 +133,26 @@ public class PromoteChatMember extends BotApiMethodBoolean {
      */
     @JsonProperty(CAN_DELETE_STORIES_FIELD)
     private Boolean canDeleteStories;
+
+    /**
+     * Optional
+     * Pass True if the administrator can manage direct messages within the channel and decline suggested posts; for channels only
+     */
+    @JsonProperty(CAN_MANAGE_DIRECT_MESSAGES_FIELD)
+    private Boolean canManageDirectMessages;
+    /**
+     * Optional
+     * Pass True if the administrator can edit the tags of regular members; for groups and supergroups only
+     */
+    @JsonProperty(CAN_MANAGE_TAGS_FIELD)
+    private Boolean canManageTags;
+    /**
+     * Optional.
+     * Pass True if the administrator can manage chat welcome messages or directly send them
+     * in the case of bots
+     */
+    @JsonProperty(CAN_SEND_WELCOME_MESSAGES_FIELD)
+    private Boolean canSendWelcomeMessages;
 
     @Tolerate
     public void setChatId(@NonNull Long chatId) {

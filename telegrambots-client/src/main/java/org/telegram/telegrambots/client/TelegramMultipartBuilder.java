@@ -1,7 +1,5 @@
 package org.telegram.telegrambots.client;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import okhttp3.MediaType;
 import okhttp3.MultipartBody;
 import okhttp3.RequestBody;
@@ -9,15 +7,17 @@ import org.telegram.telegrambots.meta.api.objects.InputFile;
 import org.telegram.telegrambots.meta.api.objects.media.InputMedia;
 import org.telegram.telegrambots.meta.api.objects.media.paid.InputPaidMedia;
 import org.telegram.telegrambots.meta.api.objects.stickers.InputSticker;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.util.List;
 
 public class TelegramMultipartBuilder {
     public final MultipartBody.Builder internalBuilder = new MultipartBody.Builder().setType(MultipartBody.FORM);
-    private final ObjectMapper mapper;
+    private final JsonMapper mapper;
 
-    public TelegramMultipartBuilder(ObjectMapper mapper) {
+    public TelegramMultipartBuilder(JsonMapper mapper) {
         this.mapper = mapper;
     }
 
@@ -52,16 +52,23 @@ public class TelegramMultipartBuilder {
     }
 
     /**
-     * Add field to the builder if value is not null. The value is converted using ObjectMapper.writeValueAsString()
+     * Add field to the builder if value is not null. The value is converted using JsonMapper.writeValueAsString()
      * @param fieldName the field name to add to the multipart
      * @param value the nullable value to add
      * @return the builder
      */
-    public TelegramMultipartBuilder addJsonPart(String fieldName, Object value) throws JsonProcessingException {
-        if (value != null) {
-            internalBuilder.addFormDataPart(fieldName, mapper.writeValueAsString(value));
-        }
+    public TelegramMultipartBuilder addJsonPart(String fieldName, Object value) throws JacksonException {
+        addJsonPartAndGetValue(fieldName, value);
         return this;
+    }
+
+    public String addJsonPartAndGetValue(String fieldName, Object value) throws JacksonException {
+        if (value != null) {
+            String serializedValue = mapper.writeValueAsString(value);
+            internalBuilder.addFormDataPart(fieldName, serializedValue);
+            return serializedValue;
+        }
+        return null;
     }
 
     public TelegramMultipartBuilder addInputFile(String fileField, InputFile file, boolean addField) throws IOException {
@@ -127,6 +134,14 @@ public class TelegramMultipartBuilder {
                 internalBuilder.addFormDataPart(media.getMediaName(), media.getMediaName(), body);
             }
         }
+
+        return this;
+    }
+
+    public TelegramMultipartBuilder addInputSticker(String stickerField, InputSticker sticker) throws IOException {
+        addInputFile(null, sticker.getSticker(), false);
+
+        addJsonPart(stickerField, sticker);
 
         return this;
     }

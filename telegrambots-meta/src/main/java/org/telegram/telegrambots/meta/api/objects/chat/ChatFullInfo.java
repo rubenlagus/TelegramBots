@@ -10,15 +10,23 @@ import lombok.Setter;
 import lombok.ToString;
 import lombok.experimental.SuperBuilder;
 import lombok.extern.jackson.Jacksonized;
+import org.telegram.telegrambots.meta.api.objects.Audio;
 import org.telegram.telegrambots.meta.api.objects.Birthdate;
 import org.telegram.telegrambots.meta.api.objects.ChatLocation;
 import org.telegram.telegrambots.meta.api.objects.ChatPermissions;
+import org.telegram.telegrambots.meta.api.objects.community.Community;
 import org.telegram.telegrambots.meta.api.objects.ChatPhoto;
+import org.telegram.telegrambots.meta.api.objects.User;
+import org.telegram.telegrambots.meta.api.objects.UserRating;
 import org.telegram.telegrambots.meta.api.objects.business.BusinessIntro;
 import org.telegram.telegrambots.meta.api.objects.business.BusinessLocation;
 import org.telegram.telegrambots.meta.api.objects.business.BusinessOpeningHours;
+import org.telegram.telegrambots.meta.api.objects.gifts.AcceptedGiftTypes;
+import org.telegram.telegrambots.meta.api.objects.gifts.UniqueGiftColors;
 import org.telegram.telegrambots.meta.api.objects.message.Message;
 import org.telegram.telegrambots.meta.api.objects.reactions.ReactionType;
+import org.telegram.telegrambots.meta.api.objects.ton.TonWalletCard;
+import org.telegram.telegrambots.meta.api.objects.chat.sharetheme.ChatShareTheme;
 
 import java.util.List;
 
@@ -38,6 +46,8 @@ import java.util.List;
 @Jacksonized
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class ChatFullInfo extends Chat {
+
+    private static final long serialVersionUID = -8054250969089654169L;
 
     private static final String BIO_FIELD = "bio";
     private static final String PHOTO_FIELD = "photo";
@@ -75,6 +85,15 @@ public class ChatFullInfo extends Chat {
     private static final String BUSINESS_OPENING_HOURS_FIELD  = "business_opening_hours";
     private static final String PERSONAL_CHAT_FIELD  = "personal_chat";
     private static final String CAN_SEND_PAID_MEDIA_FIELD  = "can_send_paid_media";
+    private static final String ACCEPTED_GIFT_TYPES_FIELD  = "accepted_gift_types";
+    private static final String IS_DIRECT_MESSAGES_FIELD = "is_direct_messages";
+    private static final String PARENT_CHAT_FIELD = "parent_chat";
+    private static final String RATING_FIELD = "rating";
+    private static final String UNIQUE_GIFT_COLORS_FIELD = "unique_gift_colors";
+    private static final String PAID_MESSAGE_STAR_COUNT_FIELD = "paid_message_star_count";
+    private static final String FIRST_PROFILE_AUDIO_FIELD = "first_profile_audio";
+    private static final String GUARD_BOT_FIELD = "guard_bot";
+    private static final String COMMUNITY_FIELD = "community";
 
     /**
      * Optional.
@@ -328,4 +347,91 @@ public class ChatFullInfo extends Chat {
      */
     @JsonProperty(CAN_SEND_PAID_MEDIA_FIELD)
     private Boolean canSendPaidMedia;
+    /**
+     * Optional.
+     * True, if gifts can be sent to the chat
+     */
+    @JsonProperty(ACCEPTED_GIFT_TYPES_FIELD)
+    private AcceptedGiftTypes acceptedGiftTypes;
+
+    /**
+     * Optional.
+     * True, if the chat is the direct messages chat of a channel
+     */
+    @JsonProperty(IS_DIRECT_MESSAGES_FIELD)
+    private Boolean isDirectMessages;
+
+    /**
+     * Optional.
+     * Information about the corresponding channel chat; for direct messages chats only
+     */
+    @JsonProperty(PARENT_CHAT_FIELD)
+    private Chat parentChat;
+    /**
+     * Optional.
+     * For private chats, the rating of the user if any
+     */
+    @JsonProperty(RATING_FIELD)
+    private UserRating rating;
+    /**
+     * Optional.
+     * The color scheme based on a unique gift that must be used for the chat's name, message replies and link previews
+     */
+    @JsonProperty(UNIQUE_GIFT_COLORS_FIELD)
+    private UniqueGiftColors uniqueGiftColors;
+    /**
+     * Optional.
+     * The number of Telegram Stars a general user have to pay to send a message to the chat
+     */
+    @JsonProperty(PAID_MESSAGE_STAR_COUNT_FIELD)
+    private Integer paidMessageStarCount;
+    /**
+     * Optional.
+     * For private chats, the first audio added to the profile of the user
+     */
+    @JsonProperty(FIRST_PROFILE_AUDIO_FIELD)
+    private Audio firstProfileAudio;
+    /**
+     * Optional.
+     * The bot that processes join request queries in the chat.
+     * The field is only available to chat administrators.
+     */
+    @JsonProperty(GUARD_BOT_FIELD)
+    private User guardBot;
+    /**
+     * Optional.
+     * The Community to which the chat belongs
+     */
+    @JsonProperty(COMMUNITY_FIELD)
+    private Community community;
+    /** Optional. The user's TON wallet card, for private chats. */
+    @JsonProperty("ton_wallet_card")
+    private TonWalletCard tonWalletCard;
+    /** Optional. The theme used when sharing a link to the user or chat. */
+    @JsonProperty("share_theme")
+    private ChatShareTheme shareTheme;
+
+    /** Preserves the 10.3 all-arguments constructor signature. */
+    public ChatFullInfo(ChatPhoto photo, String description, String inviteLink, Message pinnedMessage, String stickerSetName,
+                        Boolean canSetStickerSet, ChatPermissions permissions, Integer slowModeDelay, String bio, Long linkedChatId,
+                        ChatLocation location, Integer messageAutoDeleteTime, Boolean hasPrivateForwards, Boolean hasProtectedContent,
+                        Boolean joinToSendMessages, Boolean joinByRequest, Boolean hasRestrictedVoiceAndVideoMessages,
+                        List<String> activeUsernames, String emojiStatusCustomEmojiId, Boolean hasAggressiveAntiSpamEnabled,
+                        Boolean hasHiddenMembers, Boolean emojiStatusExpirationDate, List<ReactionType> availableReactions,
+                        Integer accentColorId, String backgroundCustomEmojiId, Boolean profileAccentColorId,
+                        String profileBackgroundCustomEmojiId, Boolean hasVisibleHistory, Integer unrestrictBoostCount,
+                        String customEmojiStickerSetName, Birthdate birthdate, BusinessIntro businessIntro,
+                        BusinessLocation businessLocation, BusinessOpeningHours businessOpeningHours, Chat personalChat,
+                        Boolean canSendPaidMedia, AcceptedGiftTypes acceptedGiftTypes, Boolean isDirectMessages, Chat parentChat,
+                        UserRating rating, UniqueGiftColors uniqueGiftColors, Integer paidMessageStarCount,
+                        Audio firstProfileAudio, User guardBot, Community community) {
+        this(photo, description, inviteLink, pinnedMessage, stickerSetName, canSetStickerSet, permissions, slowModeDelay, bio,
+                linkedChatId, location, messageAutoDeleteTime, hasPrivateForwards, hasProtectedContent, joinToSendMessages,
+                joinByRequest, hasRestrictedVoiceAndVideoMessages, activeUsernames, emojiStatusCustomEmojiId,
+                hasAggressiveAntiSpamEnabled, hasHiddenMembers, emojiStatusExpirationDate, availableReactions, accentColorId,
+                backgroundCustomEmojiId, profileAccentColorId, profileBackgroundCustomEmojiId, hasVisibleHistory,
+                unrestrictBoostCount, customEmojiStickerSetName, birthdate, businessIntro, businessLocation, businessOpeningHours,
+                personalChat, canSendPaidMedia, acceptedGiftTypes, isDirectMessages, parentChat, rating, uniqueGiftColors,
+                paidMessageStarCount, firstProfileAudio, guardBot, community, null, null);
+    }
 }

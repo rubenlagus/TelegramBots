@@ -1,24 +1,28 @@
 package org.telegram.telegrambots.client;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.eclipse.jetty.client.MultiPartRequestContent;
 import org.eclipse.jetty.http.MultiPart;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.telegram.telegrambots.client.jetty.JettyMultipartBuilder;
 import org.telegram.telegrambots.meta.api.objects.InputFile;
-import org.telegram.telegrambots.meta.api.objects.Location;
+import org.telegram.telegrambots.meta.api.objects.location.Location;
 import org.telegram.telegrambots.meta.api.objects.media.InputMediaDocument;
 import org.telegram.telegrambots.meta.api.objects.stickers.InputSticker;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.File;
 import java.io.InputStream;
 import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayDeque;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 public class TestTelegramMultipartBuilder {
     private JettyMultipartBuilder multipartBuilder;
@@ -43,7 +47,7 @@ public class TestTelegramMultipartBuilder {
 
     @BeforeEach
     public void setUp() {
-        multipartBuilder = new JettyMultipartBuilder(new ObjectMapper());
+        multipartBuilder = new JettyMultipartBuilder(new JsonMapper());
     }
 
     @Test
@@ -158,6 +162,23 @@ public class TestTelegramMultipartBuilder {
             MultiPartRequestContent result = multipartBuilder.addInputStickers("testField", List.of(inputSticker)).build();
             assertNotNull(result);
             assertEquals(2, getPartsCount(result));
+        } catch (Exception e) {
+            fail(e);
+        }
+    }
+
+    @Test
+    public void testAddSingleStickerIsSentAsObject() {
+        try {
+            InputSticker inputSticker = InputSticker.builder()
+                    .sticker(new InputFile("FILE_ID"))
+                    .emoji("A")
+                    .format("static")
+                    .build();
+            MultiPartRequestContent result = multipartBuilder.addInputSticker("sticker", inputSticker).build();
+            assertEquals(1, getPartsCount(result));
+            MultiPart.Part part = (MultiPart.Part) ((ArrayDeque<?>) partsField.get(result)).getFirst();
+            assertTrue(part.getContentAsString(StandardCharsets.UTF_8).startsWith("{"));
         } catch (Exception e) {
             fail(e);
         }

@@ -1,13 +1,15 @@
 package org.telegram.telegrambots.client;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import okhttp3.MultipartBody;
+import okio.Buffer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.telegram.telegrambots.meta.api.objects.InputFile;
-import org.telegram.telegrambots.meta.api.objects.Location;
+import org.telegram.telegrambots.meta.api.objects.location.Location;
 import org.telegram.telegrambots.meta.api.objects.media.InputMediaDocument;
+import org.telegram.telegrambots.meta.api.objects.media.InputMediaLivePhoto;
 import org.telegram.telegrambots.meta.api.objects.stickers.InputSticker;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.File;
 import java.io.InputStream;
@@ -16,6 +18,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 public class TestTelegramMultipartBuilder {
@@ -23,7 +26,21 @@ public class TestTelegramMultipartBuilder {
 
     @BeforeEach
     public void setUp() {
-        multipartBuilder = new TelegramMultipartBuilder(new ObjectMapper());
+        multipartBuilder = new TelegramMultipartBuilder(new JsonMapper());
+    }
+
+    @Test
+    public void testAddInputMediaLivePhoto() {
+        try {
+            ClassLoader classLoader = getClass().getClassLoader();
+            File file = new File(classLoader.getResource("test_file.txt").getFile());
+            InputMediaLivePhoto inputMedia = new InputMediaLivePhoto(file, "live_photo.mp4", "attach://photo.jpg");
+            MultipartBody result = multipartBuilder.addMedia(inputMedia).build();
+            assertNotNull(result);
+            assertEquals(1, result.size()); // It only adds the main media to the builder
+        } catch (Exception e) {
+            fail(e);
+        }
     }
 
     @Test
@@ -138,6 +155,24 @@ public class TestTelegramMultipartBuilder {
             MultipartBody result = multipartBuilder.addInputStickers("testField", List.of(inputSticker)).build();
             assertNotNull(result);
             assertEquals(2, result.size());
+        } catch (Exception e) {
+            fail(e);
+        }
+    }
+
+    @Test
+    public void testAddSingleStickerIsSentAsObject() {
+        try {
+            InputSticker inputSticker = InputSticker.builder()
+                    .sticker(new InputFile("FILE_ID"))
+                    .emoji("A")
+                    .format("static")
+                    .build();
+            MultipartBody result = multipartBuilder.addInputSticker("sticker", inputSticker).build();
+            assertEquals(1, result.size());
+            Buffer buffer = new Buffer();
+            result.part(0).body().writeTo(buffer);
+            assertTrue(buffer.readUtf8().startsWith("{"));
         } catch (Exception e) {
             fail(e);
         }

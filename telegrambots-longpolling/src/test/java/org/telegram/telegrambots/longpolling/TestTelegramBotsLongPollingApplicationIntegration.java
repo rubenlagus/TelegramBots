@@ -1,7 +1,5 @@
 package org.telegram.telegrambots.longpolling;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.NonNull;
 import okhttp3.HttpUrl;
 import okhttp3.mockwebserver.Dispatcher;
@@ -13,6 +11,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockitoAnnotations;
 import org.mockito.Spy;
+import org.telegram.telegrambots.longpolling.interfaces.LongPollingUpdateConsumer;
 import org.telegram.telegrambots.longpolling.util.DefaultGetUpdatesGenerator;
 import org.telegram.telegrambots.longpolling.util.ExponentialBackOff;
 import org.telegram.telegrambots.longpolling.util.LongPollingSingleThreadUpdateConsumer;
@@ -21,11 +20,14 @@ import org.telegram.telegrambots.meta.TelegramUrl;
 import org.telegram.telegrambots.meta.api.objects.ApiResponse;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -37,7 +39,7 @@ import static org.mockito.Mockito.verify;
 
 public class TestTelegramBotsLongPollingApplicationIntegration {
     private MockWebServer webServer;
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final JsonMapper jsonMapper = new JsonMapper();
     private TelegramUrl telegramUrl;
     private TelegramBotsLongPollingApplication application;
 
@@ -53,7 +55,7 @@ public class TestTelegramBotsLongPollingApplicationIntegration {
         HttpUrl mockUrl = webServer.url("");
         telegramUrl = TelegramUrl.builder().schema(mockUrl.scheme()).host(mockUrl.host()).port(mockUrl.port()).build();
         application = new TelegramBotsLongPollingApplication(
-                ObjectMapper::new,
+                JsonMapper::new,
                 new TelegramOkHttpClientFactory.DefaultOkHttpClientCreator(),
                 Executors::newSingleThreadScheduledExecutor,
                 () -> exponentialBackOff
@@ -147,7 +149,7 @@ public class TestTelegramBotsLongPollingApplicationIntegration {
 
             assertTrue(application.isRunning());
 
-            await().timeout(5, TimeUnit.SECONDS).until(() -> !updateReceived.isEmpty());
+            await().timeout(10, TimeUnit.SECONDS).until(() -> !updateReceived.isEmpty());
 
             application.stop();
 
@@ -272,6 +274,35 @@ public class TestTelegramBotsLongPollingApplicationIntegration {
     }
 
     @Test
+    public void testPollingContinuesAndUpdatesAreRetriedWhenConsumerThrowsUnexpectedException() {
+        try {
+            List<Update> updateReceived = new ArrayList<>();
+            AtomicBoolean firstAttempt = new AtomicBoolean(true);
+
+            Dispatcher dispatcher = getDispatcher(List.of(getFakeUpdates1(), getFakeUpdates1(), getFakeUpdates2()));
+            webServer.setDispatcher(dispatcher);
+
+            application.registerBot("TOKEN",
+                    () -> telegramUrl,
+                    new DefaultGetUpdatesGenerator(),
+                    (LongPollingUpdateConsumer) updates -> {
+                        if (firstAttempt.getAndSet(false)) {
+                            throw new IllegalStateException("Simulated consumer failure");
+                        }
+                        updateReceived.addAll(updates);
+                    });
+
+            await().atMost(10, TimeUnit.SECONDS)
+                    .until(() -> updateReceived.stream()
+                            .map(Update::getUpdateId)
+                            .collect(Collectors.toSet())
+                            .containsAll(List.of(1, 2, 3, 4)));
+        } catch (Exception e) {
+            fail(e);
+        }
+    }
+
+    @Test
     public void testWhenErrorResponseBackOffIsExecuted() {
         try {
             List<Update> updateReceived = new ArrayList<>();
@@ -291,6 +322,50 @@ public class TestTelegramBotsLongPollingApplicationIntegration {
         } catch (Exception e) {
             fail(e);
         }
+    }
+
+    @Test
+    public void testConsumerIsClosedOnUnregisterBot() throws Exception {
+        AtomicBoolean closed = new AtomicBoolean(false);
+        LongPollingUpdateConsumer consumer = new LongPollingUpdateConsumer() {
+            @Override
+            public void consume(List<Update> updates) {}
+
+            @Override
+            public void close() {
+                closed.set(true);
+            }
+        };
+
+        Dispatcher dispatcher = getDispatcher(List.of(getFakeUpdates1()));
+        webServer.setDispatcher(dispatcher);
+
+        application.registerBot("TOKEN", () -> telegramUrl, new DefaultGetUpdatesGenerator(), consumer);
+        application.unregisterBot("TOKEN");
+
+        assertTrue(closed.get(), "Consumer close() should be called when bot is unregistered");
+    }
+
+    @Test
+    public void testConsumerIsClosedOnApplicationClose() throws Exception {
+        AtomicBoolean closed = new AtomicBoolean(false);
+        LongPollingUpdateConsumer consumer = new LongPollingUpdateConsumer() {
+            @Override
+            public void consume(List<Update> updates) {}
+
+            @Override
+            public void close() {
+                closed.set(true);
+            }
+        };
+
+        Dispatcher dispatcher = getDispatcher(List.of(getFakeUpdates1()));
+        webServer.setDispatcher(dispatcher);
+
+        application.registerBot("TOKEN", () -> telegramUrl, new DefaultGetUpdatesGenerator(), consumer);
+        application.close();
+
+        assertTrue(closed.get(), "Consumer close() should be called when application is closed");
     }
 
     @NonNull
@@ -318,11 +393,11 @@ public class TestTelegramBotsLongPollingApplicationIntegration {
         };
     }
 
-    private MockResponse mockResponse(Object responseObject) throws JsonProcessingException {
+    private MockResponse mockResponse(Object responseObject) {
         return new MockResponse()
                 .addHeader("Content-Type", "application/json; charset=utf-8")
                 .addHeader("Cache-Control", "no-cache")
-                .setBody(objectMapper.writeValueAsString(responseObject));
+                .setBody(jsonMapper.writeValueAsString(responseObject));
     }
 
     private ApiResponse<List<Update>> getFakeUpdates1() {

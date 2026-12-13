@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Configuration;
 import org.telegram.telegrambots.longpolling.TelegramBotsLongPollingApplication;
 import org.telegram.telegrambots.longpolling.interfaces.LongPollingUpdateConsumer;
 import org.telegram.telegrambots.longpolling.util.LongPollingSingleThreadUpdateConsumer;
+import org.telegram.telegrambots.meta.TelegramUrl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -31,6 +32,7 @@ class TestTelegramBotStarterConfiguration {
             assertThat(context).hasSingleBean(TelegramBotsLongPollingApplication.class);
             assertThat(context).hasSingleBean(TelegramBotInitializer.class);
             assertThat(context).doesNotHaveBean(SpringLongPollingBot.class);
+            assertThat(context).doesNotHaveBean(TelegramUrl.class);
             verifyNoMoreInteractions(context.getBean(TelegramBotsLongPollingApplication.class));
         });
     }
@@ -43,7 +45,7 @@ class TestTelegramBotStarterConfiguration {
 
                     TelegramBotsLongPollingApplication telegramApplication = context.getBean(TelegramBotsLongPollingApplication.class);
 
-                    verify(telegramApplication, times(1)).registerBot(anyString(), any(LongPollingUpdateConsumer.class));
+                    verify(telegramApplication, times(1)).registerBot(anyString(), any(), any(), any(LongPollingUpdateConsumer.class));
                     verifyNoMoreInteractions(telegramApplication);
                 });
     }

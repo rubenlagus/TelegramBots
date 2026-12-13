@@ -20,7 +20,7 @@ import org.telegram.telegrambots.meta.exceptions.TelegramApiValidationException;
 
 /**
  * @author Ruben Bermudez
- * @version 6.1
+ * @version 10.3
  * This object represents one button of an inline keyboard.
  * @apiNote You must use exactly one of the optional fields.
  * @apiNote This will only work in Telegram versions released after 9 April, 2016. Older clients will
@@ -48,6 +48,9 @@ public class InlineKeyboardButton implements Validable, BotApiObject {
     private static final String LOGIN_URL_FIELD = "login_url";
     private static final String WEBAPP_FIELD = "web_app";
     private static final String COPY_TEXT_FIELD = "copy_text";
+    private static final String ICON_CUSTOM_EMOJI_ID_FIELD = "icon_custom_emoji_id";
+    private static final String STYLE_FIELD = "style";
+    private static final String DISABLED_FIELD = "disabled";
 
     /**
      * Label text on the button
@@ -110,6 +113,7 @@ public class InlineKeyboardButton implements Validable, BotApiObject {
      * Optional.
      * An HTTPS URL used to automatically authorize the user.
      * @apiNote Can be used as a replacement for the Telegram Login Widget.
+     * @apiNote Not supported for ephemeral messages.
      */
     @JsonProperty(LOGIN_URL_FIELD)
     private LoginUrl loginUrl;
@@ -118,7 +122,7 @@ public class InlineKeyboardButton implements Validable, BotApiObject {
      * Description of the Web App that will be launched when the user presses the button.
      * The Web App will be able to send an arbitrary message on behalf of the user using the method answerWebAppQuery.
      * @apiNote Available only in private chats between a user and the bot.
-     * @apiNote Not supported for messages sent on behalf of a Telegram Business account.
+     * @apiNote Not supported for messages sent on behalf of a Telegram Business account or for ephemeral messages.
      */
     @JsonProperty(WEBAPP_FIELD)
     private WebAppInfo webApp;
@@ -136,6 +140,27 @@ public class InlineKeyboardButton implements Validable, BotApiObject {
      */
     @JsonProperty(COPY_TEXT_FIELD)
     private CopyTextButton copyText;
+    /**
+     * Optional.
+     * Unique identifier of the custom emoji shown before the text of the button.
+     * Can only be used by bots that purchased additional usernames on Fragment or in the messages directly sent
+     * by the bot to private, group and supergroup chats if the owner of the bot has a Telegram Premium subscription.
+     */
+    @JsonProperty(ICON_CUSTOM_EMOJI_ID_FIELD)
+    private String iconCustomEmojiId;
+    /**
+     * Optional.
+     * Style of the button. Must be one of "danger" (red), "success" (green) or "primary" (blue).
+     * If omitted, then an app-specific style is used.
+     */
+    @JsonProperty(STYLE_FIELD)
+    private String style;
+    /**
+     * Optional.
+     * If set, then the button is disabled and does nothing
+     */
+    @JsonProperty(DISABLED_FIELD)
+    private DisabledButton disabled;
 
     @Override
     public void validate() throws TelegramApiValidationException {

@@ -1,62 +1,53 @@
 package org.telegram.telegrambots.meta.api.objects.inlinequery.inputmessagecontent.serialization;
 
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.databind.DeserializationContext;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
-import org.telegram.telegrambots.meta.api.objects.inlinequery.inputmessagecontent.*;
+import tools.jackson.core.JsonParser;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.deser.std.StdDeserializer;
+import org.telegram.telegrambots.meta.api.objects.inlinequery.inputmessagecontent.InputContactMessageContent;
+import org.telegram.telegrambots.meta.api.objects.inlinequery.inputmessagecontent.InputInvoiceMessageContent;
+import org.telegram.telegrambots.meta.api.objects.inlinequery.inputmessagecontent.InputLocationMessageContent;
+import org.telegram.telegrambots.meta.api.objects.inlinequery.inputmessagecontent.InputMessageContent;
+import org.telegram.telegrambots.meta.api.objects.inlinequery.inputmessagecontent.InputRichMessageContent;
+import org.telegram.telegrambots.meta.api.objects.inlinequery.inputmessagecontent.InputSharedWidgetMessageContent;
+import org.telegram.telegrambots.meta.api.objects.inlinequery.inputmessagecontent.InputTextMessageContent;
+import org.telegram.telegrambots.meta.api.objects.inlinequery.inputmessagecontent.InputVenueMessageContent;
+import org.telegram.telegrambots.meta.api.objects.inlinequery.inputmessagecontent.InputWidgetMessageContent;
 
-import java.io.IOException;
-
-/**
- * @author Ruben Bermudez
- * @version 1.0
- */
+/** Resolves inline message content by the marker fields in its payload. */
 public class InputMessageContentDeserializer extends StdDeserializer<InputMessageContent> {
-    private final ObjectMapper objectMapper;
-
     public InputMessageContentDeserializer() {
-        this(null);
-    }
-
-    private InputMessageContentDeserializer(Class<?> vc) {
-        super(vc);
-        this.objectMapper = new ObjectMapper();
+        super(InputMessageContent.class);
     }
 
     @Override
-    public InputMessageContent deserialize(JsonParser jsonParser, DeserializationContext deserializationContext)
-            throws IOException {
-        JsonNode node = jsonParser.getCodec().readTree(jsonParser);
+    public InputMessageContent deserialize(JsonParser parser, DeserializationContext context) {
+        JsonNode node = context.readTree(parser);
 
         if (node.has("message_text")) {
-            return objectMapper.readValue(node.toString(),
-                    new com.fasterxml.jackson.core.type.TypeReference<InputTextMessageContent>(){});
+            return context.readTreeAsValue(node, InputTextMessageContent.class);
         }
-
-        // Order here is important since Venue and Location has both latitude
         if (node.has("address")) {
-            return objectMapper.readValue(node.toString(),
-                    new com.fasterxml.jackson.core.type.TypeReference<InputVenueMessageContent>(){});
+            return context.readTreeAsValue(node, InputVenueMessageContent.class);
         }
-
-
         if (node.has("latitude")) {
-            return objectMapper.readValue(node.toString(),
-                    new com.fasterxml.jackson.core.type.TypeReference<InputLocationMessageContent>(){});
+            return context.readTreeAsValue(node, InputLocationMessageContent.class);
         }
-
         if (node.has("phone_number")) {
-            return objectMapper.readValue(node.toString(),
-                    new com.fasterxml.jackson.core.type.TypeReference<InputContactMessageContent>(){});
+            return context.readTreeAsValue(node, InputContactMessageContent.class);
         }
-
-        if (node.has("provider_token")) {
-            return objectMapper.readValue(node.toString(),
-                    new com.fasterxml.jackson.core.type.TypeReference<InputInvoiceMessageContent>(){});
+        if (node.has("provider_token") || node.has("prices")) {
+            return context.readTreeAsValue(node, InputInvoiceMessageContent.class);
         }
-
-        return null;
+        if (node.has("rich_message")) {
+            return context.readTreeAsValue(node, InputRichMessageContent.class);
+        }
+        if (node.has("widget_id")) {
+            return context.readTreeAsValue(node, InputSharedWidgetMessageContent.class);
+        }
+        if (node.has("html")) {
+            return context.readTreeAsValue(node, InputWidgetMessageContent.class);
+        }
+        throw new IllegalArgumentException("Unrecognized inline message content");
     }
 }

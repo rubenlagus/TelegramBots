@@ -1,6 +1,8 @@
 package org.telegram.telegrambots.client;
 
+import org.telegram.telegrambots.meta.api.methods.SetMyProfilePhoto;
 import org.telegram.telegrambots.meta.api.methods.botapimethods.BotApiMethod;
+import org.telegram.telegrambots.meta.api.methods.business.SetBusinessAccountProfilePhoto;
 import org.telegram.telegrambots.meta.api.methods.groupadministration.SetChatPhoto;
 import org.telegram.telegrambots.meta.api.methods.send.SendAnimation;
 import org.telegram.telegrambots.meta.api.methods.send.SendAudio;
@@ -8,6 +10,7 @@ import org.telegram.telegrambots.meta.api.methods.send.SendDocument;
 import org.telegram.telegrambots.meta.api.methods.send.SendMediaGroup;
 import org.telegram.telegrambots.meta.api.methods.send.SendPaidMedia;
 import org.telegram.telegrambots.meta.api.methods.send.SendPhoto;
+import org.telegram.telegrambots.meta.api.methods.send.SendRichMessage;
 import org.telegram.telegrambots.meta.api.methods.send.SendSticker;
 import org.telegram.telegrambots.meta.api.methods.send.SendVideo;
 import org.telegram.telegrambots.meta.api.methods.send.SendVideoNote;
@@ -18,6 +21,7 @@ import org.telegram.telegrambots.meta.api.methods.stickers.ReplaceStickerInSet;
 import org.telegram.telegrambots.meta.api.methods.stickers.SetStickerSetThumbnail;
 import org.telegram.telegrambots.meta.api.methods.stickers.UploadStickerFile;
 import org.telegram.telegrambots.meta.api.methods.updates.SetWebhook;
+import org.telegram.telegrambots.meta.api.methods.updatingmessages.EditEphemeralMessageMedia;
 import org.telegram.telegrambots.meta.api.methods.updatingmessages.EditMessageMedia;
 import org.telegram.telegrambots.meta.api.objects.File;
 import org.telegram.telegrambots.meta.api.objects.message.Message;
@@ -39,6 +43,15 @@ public abstract class AbstractTelegramClient implements TelegramClient {
             return executeAsync(method).get();
         } catch (Exception e) {
             throw mapException(e, method.getMethod());
+        }
+    }
+
+    @Override
+    public Message execute(SendRichMessage sendRichMessage) throws TelegramApiException {
+        try {
+            return executeAsync(sendRichMessage).get();
+        } catch (Exception e) {
+            throw mapException(e, sendRichMessage.getMethod());
         }
     }
 
@@ -97,6 +110,24 @@ public abstract class AbstractTelegramClient implements TelegramClient {
     }
 
     @Override
+    public Boolean execute(SetBusinessAccountProfilePhoto setBusinessAccountProfilePhoto) throws TelegramApiException {
+        try {
+            return executeAsync(setBusinessAccountProfilePhoto).get();
+        } catch (Exception e) {
+            throw mapException(e, setBusinessAccountProfilePhoto.getMethod());
+        }
+    }
+
+    @Override
+    public Boolean execute(SetMyProfilePhoto setMyProfilePhoto) throws TelegramApiException {
+        try {
+            return executeAsync(setMyProfilePhoto).get();
+        } catch (Exception e) {
+            throw mapException(e, setMyProfilePhoto.getMethod());
+        }
+    }
+
+    @Override
     public Message execute(SendAudio sendAudio) throws TelegramApiException {
         try {
             return executeAsync(sendAudio).get();
@@ -124,7 +155,7 @@ public abstract class AbstractTelegramClient implements TelegramClient {
     }
 
     @Override
-    public List<Message> execute(SendPaidMedia sendPaidMedia) throws TelegramApiException {
+    public Message execute(SendPaidMedia sendPaidMedia) throws TelegramApiException {
         try {
             return executeAsync(sendPaidMedia).get();
         } catch (Exception e) {
@@ -192,6 +223,15 @@ public abstract class AbstractTelegramClient implements TelegramClient {
             return executeAsync(editMessageMedia).get();
         } catch (Exception e) {
             throw mapException(e, editMessageMedia.getMethod());
+        }
+    }
+
+    @Override
+    public Boolean execute(EditEphemeralMessageMedia editEphemeralMessageMedia) throws TelegramApiException {
+        try {
+            return executeAsync(editEphemeralMessageMedia).get();
+        } catch (Exception e) {
+            throw mapException(e, editEphemeralMessageMedia.getMethod());
         }
     }
 

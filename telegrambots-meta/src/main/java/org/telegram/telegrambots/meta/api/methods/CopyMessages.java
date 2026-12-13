@@ -29,7 +29,7 @@ import java.util.List;
  * Use this method to copy messages of any kind.
  * If some of the specified messages can't be found or copied, they are skipped.
  * Service messages, paid media messages, giveaway messages, giveaway winners messages,
- * and invoice messages can't be copied.
+ * invoice messages, and widget messages can't be copied.
  * A quiz poll can be copied only if the value of the field correct_option_id is known to the bot.
  * The method is analogous to the method forwardMessages,
  * but the copied messages don't have a link to the original message. Album grouping is kept for copied messages.
@@ -52,6 +52,7 @@ public class CopyMessages extends BotApiMethod<ArrayList<MessageId>> {
 
     private static final String CHAT_ID_FIELD = "chat_id";
     private static final String MESSAGE_THREAD_ID_FIELD = "message_thread_id";
+    private static final String DIRECT_MESSAGES_TOPIC_ID_FIELD = "direct_messages_topic_id";
     private static final String FROM_CHAT_ID_FIELD = "from_chat_id";
     private static final String MESSAGE_IDS_FIELD = "message_ids";
     private static final String DISABLE_NOTIFICATION_FIELD = "disable_notification";
@@ -70,6 +71,13 @@ public class CopyMessages extends BotApiMethod<ArrayList<MessageId>> {
      */
     @JsonProperty(MESSAGE_THREAD_ID_FIELD)
     private Integer messageThreadId;
+    /**
+     * Optional.
+     * Identifier of the direct messages topic to which the messages will be sent;
+     * required if the messages are sent to a direct messages chat
+     */
+    @JsonProperty(DIRECT_MESSAGES_TOPIC_ID_FIELD)
+    private Integer directMessagesTopicId;
     /**
      * Unique identifier for the chat where the original messages were sent (or channel username in the format @channelusername)
      */

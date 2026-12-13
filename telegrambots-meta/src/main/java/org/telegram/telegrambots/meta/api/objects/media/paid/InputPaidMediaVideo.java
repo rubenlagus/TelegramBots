@@ -20,7 +20,7 @@ import java.io.InputStream;
  * @author Ruben Bermudez
  * @version 7.5
  *
- * The paid media to send is a photo.
+ * The paid media to send is a video.
  */
 @SuppressWarnings("unused")
 @EqualsAndHashCode(callSuper = true)
@@ -32,13 +32,15 @@ import java.io.InputStream;
 @JsonIgnoreProperties(ignoreUnknown = true)
 @SuperBuilder
 public class InputPaidMediaVideo extends InputPaidMedia {
-    private static final String TYPE = "photo";
+    private static final String TYPE = "video";
 
     private static final String WIDTH_FIELD = "width";
     private static final String HEIGHT_FIELD = "height";
     private static final String DURATION_FIELD = "duration";
     private static final String SUPPORTS_STREAMING_FIELD = "supports_streaming";
     public static final String THUMBNAIL_FIELD = "thumbnail";
+    public static final String COVER_FIELD = "cover";
+    private static final String START_TIMESTAMP_FIELD = "start_timestamp";
 
     /**
      * Optional.
@@ -70,11 +72,26 @@ public class InputPaidMediaVideo extends InputPaidMedia {
      * The thumbnail should be in JPEG format and less than 200 kB in size.
      * A thumbnail's width and height should not exceed 320.
      * Ignored if the file is not uploaded using multipart/form-data.
-     * Thumbnails can't be reused and can be only uploaded as a new file, so you can pass “attach://<file_attach_name>”
-     * if the thumbnail was uploaded using multipart/form-data under <file_attach_name>.
+     * Thumbnails can't be reused and can be only uploaded as a new file, so you can pass “attach://&lt;file_attach_name&gt;”
+     * if the thumbnail was uploaded using multipart/form-data under &lt;file_attach_name&gt;.
      */
     @JsonProperty(THUMBNAIL_FIELD)
     private InputFile thumbnail;
+    /**
+     * Optional.
+     * Start timestamp for the video in the message
+     */
+    @JsonProperty(START_TIMESTAMP_FIELD)
+    private Integer startTimestamp;
+    /**
+     * Optional.
+     * Cover for the video in the message.
+     * Pass a file_id to send a file that exists on the Telegram servers (recommended),
+     * pass an HTTP URL for Telegram to get a file from the Internet, or pass “attach://<file_attach_name>”
+     * to upload a new one using multipart/form-data under <file_attach_name> name.
+     */
+    @JsonProperty(COVER_FIELD)
+    private InputFile cover;
 
     public InputPaidMediaVideo(@NonNull String media) {
         super(media);
@@ -110,5 +127,9 @@ public class InputPaidMediaVideo extends InputPaidMedia {
     @Override
     public void validate() throws TelegramApiValidationException {
         super.validate();
+
+        if (cover !=null) {
+            cover.validate();
+        }
     }
 }

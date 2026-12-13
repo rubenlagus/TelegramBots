@@ -1,22 +1,51 @@
 package org.telegram.telegrambots.client;
 
 import org.apache.commons.io.IOUtils;
+import org.telegram.telegrambots.meta.api.methods.SetMyProfilePhoto;
 import org.telegram.telegrambots.meta.api.methods.botapimethods.BotApiMethod;
+import org.telegram.telegrambots.meta.api.methods.business.SetBusinessAccountProfilePhoto;
 import org.telegram.telegrambots.meta.api.methods.groupadministration.SetChatPhoto;
-import org.telegram.telegrambots.meta.api.methods.send.*;
-import org.telegram.telegrambots.meta.api.methods.stickers.*;
+import org.telegram.telegrambots.meta.api.methods.send.SendAnimation;
+import org.telegram.telegrambots.meta.api.methods.send.SendAudio;
+import org.telegram.telegrambots.meta.api.methods.send.SendDocument;
+import org.telegram.telegrambots.meta.api.methods.send.SendLivePhoto;
+import org.telegram.telegrambots.meta.api.methods.send.SendMediaGroup;
+import org.telegram.telegrambots.meta.api.methods.send.SendPaidMedia;
+import org.telegram.telegrambots.meta.api.methods.send.SendPhoto;
+import org.telegram.telegrambots.meta.api.methods.send.SendRichMessage;
+import org.telegram.telegrambots.meta.api.methods.send.SendSticker;
+import org.telegram.telegrambots.meta.api.methods.send.SendVideo;
+import org.telegram.telegrambots.meta.api.methods.send.SendVideoNote;
+import org.telegram.telegrambots.meta.api.methods.send.SendVoice;
+import org.telegram.telegrambots.meta.api.methods.stickers.AddStickerToSet;
+import org.telegram.telegrambots.meta.api.methods.stickers.CreateNewStickerSet;
+import org.telegram.telegrambots.meta.api.methods.stickers.ReplaceStickerInSet;
+import org.telegram.telegrambots.meta.api.methods.stickers.SetStickerSetThumbnail;
+import org.telegram.telegrambots.meta.api.methods.stickers.UploadStickerFile;
 import org.telegram.telegrambots.meta.api.methods.updates.SetWebhook;
+import org.telegram.telegrambots.meta.api.methods.updatingmessages.EditEphemeralMessageMedia;
 import org.telegram.telegrambots.meta.api.methods.updatingmessages.EditMessageMedia;
 import org.telegram.telegrambots.meta.api.objects.File;
+import org.telegram.telegrambots.meta.api.objects.media.InputMedia;
 import org.telegram.telegrambots.meta.api.objects.message.Message;
+import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlock;
+import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockAudio;
+import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockPhoto;
+import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockVideo;
+import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockVoiceNote;
+import org.telegram.telegrambots.meta.api.objects.richtext.InputRichMessage;
+import org.telegram.telegrambots.meta.api.objects.richtext.InputRichMessageMedia;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 import org.telegram.telegrambots.meta.generics.TelegramClient;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.Serializable;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.ExecutionException;
+import java.util.stream.Stream;
 
 /**
  * Abstract client implementation which delegates all synchronous methods to the async methods. Preferable for implementations
@@ -28,6 +57,15 @@ public abstract class AbstractTelegramClient implements TelegramClient {
             return executeAsync(method).get();
         } catch (Exception e) {
             throw mapException(e, method.getMethod());
+        }
+    }
+
+    @Override
+    public Message execute(SendRichMessage sendRichMessage) throws TelegramApiException {
+        try {
+            return executeAsync(sendRichMessage).get();
+        } catch (Exception e) {
+            throw mapException(e, sendRichMessage.getMethod());
         }
     }
 
@@ -86,6 +124,24 @@ public abstract class AbstractTelegramClient implements TelegramClient {
     }
 
     @Override
+    public Boolean execute(SetBusinessAccountProfilePhoto setBusinessAccountProfilePhoto) throws TelegramApiException {
+        try {
+            return executeAsync(setBusinessAccountProfilePhoto).get();
+        } catch (Exception e) {
+            throw mapException(e, setBusinessAccountProfilePhoto.getMethod());
+        }
+    }
+
+    @Override
+    public Boolean execute(SetMyProfilePhoto setMyProfilePhoto) throws TelegramApiException {
+        try {
+            return executeAsync(setMyProfilePhoto).get();
+        } catch (Exception e) {
+            throw mapException(e, setMyProfilePhoto.getMethod());
+        }
+    }
+
+    @Override
     public Message execute(SendAudio sendAudio) throws TelegramApiException {
         try {
             return executeAsync(sendAudio).get();
@@ -113,7 +169,7 @@ public abstract class AbstractTelegramClient implements TelegramClient {
     }
 
     @Override
-    public List<Message> execute(SendPaidMedia sendPaidMedia) throws TelegramApiException {
+    public Message execute(SendPaidMedia sendPaidMedia) throws TelegramApiException {
         try {
             return executeAsync(sendPaidMedia).get();
         } catch (Exception e) {
@@ -185,11 +241,29 @@ public abstract class AbstractTelegramClient implements TelegramClient {
     }
 
     @Override
+    public Boolean execute(EditEphemeralMessageMedia editEphemeralMessageMedia) throws TelegramApiException {
+        try {
+            return executeAsync(editEphemeralMessageMedia).get();
+        } catch (Exception e) {
+            throw mapException(e, editEphemeralMessageMedia.getMethod());
+        }
+    }
+
+    @Override
     public Message execute(SendAnimation sendAnimation) throws TelegramApiException {
         try {
             return executeAsync(sendAnimation).get();
         } catch (Exception e) {
             throw mapException(e, sendAnimation.getMethod());
+        }
+    }
+
+    @Override
+    public Message execute(SendLivePhoto sendLivePhoto) throws TelegramApiException {
+        try {
+            return executeAsync(sendLivePhoto).get();
+        } catch (Exception e) {
+            throw mapException(e, sendLivePhoto.getMethod());
         }
     }
 
@@ -217,7 +291,7 @@ public abstract class AbstractTelegramClient implements TelegramClient {
         }
     }
 
-    private TelegramApiException mapException(Exception e, String method) {
+    public TelegramApiException mapException(Exception e, String method) {
         if (e instanceof ExecutionException) {
             if (e.getCause() instanceof TelegramApiException) {
                 return (TelegramApiException) e.getCause();

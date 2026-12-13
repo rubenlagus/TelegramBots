@@ -15,7 +15,10 @@ import org.telegram.telegrambots.meta.api.objects.business.BusinessMessagesDelet
 import org.telegram.telegrambots.meta.api.objects.chatmember.ChatMemberUpdated;
 import org.telegram.telegrambots.meta.api.objects.inlinequery.ChosenInlineQuery;
 import org.telegram.telegrambots.meta.api.objects.inlinequery.InlineQuery;
+import org.telegram.telegrambots.meta.api.objects.managed.ManagedBotUpdated;
+import org.telegram.telegrambots.meta.api.objects.message.MessageGenerationStopped;
 import org.telegram.telegrambots.meta.api.objects.message.Message;
+import org.telegram.telegrambots.meta.api.objects.payments.BotSubscriptionUpdated;
 import org.telegram.telegrambots.meta.api.objects.payments.PaidMediaPurchased;
 import org.telegram.telegrambots.meta.api.objects.payments.PreCheckoutQuery;
 import org.telegram.telegrambots.meta.api.objects.payments.ShippingQuery;
@@ -23,9 +26,13 @@ import org.telegram.telegrambots.meta.api.objects.polls.Poll;
 import org.telegram.telegrambots.meta.api.objects.polls.PollAnswer;
 import org.telegram.telegrambots.meta.api.objects.reactions.MessageReactionCountUpdated;
 import org.telegram.telegrambots.meta.api.objects.reactions.MessageReactionUpdated;
+import org.telegram.telegrambots.meta.api.objects.widget.WidgetQuery;
+import org.telegram.telegrambots.meta.api.objects.widget.SharedWidgetQuery;
 
 /**
- * This object represents an incoming update.
+ * This object represents an incoming update. Chosen inline results are sent only when inline feedback is enabled using
+ * {@code inline_feedback_share_denominator} of {@code setMySettings}. Callback queries from messages sent by the bot may
+ * identify their message using {@code message} or {@code inline_message_id}, depending on {@code callback_query_mode}.
  * @apiNote Only one of the optional parameters can be present in any given update.
  * @author Ruben Bermudez
  * @version 1.0
@@ -37,6 +44,7 @@ import org.telegram.telegrambots.meta.api.objects.reactions.MessageReactionUpdat
 @NoArgsConstructor
 @AllArgsConstructor
 public class Update implements BotApiObject {
+    private static final long serialVersionUID = 8960651857740058161L;
     private static final String UPDATEID_FIELD = "update_id";
     private static final String MESSAGE_FIELD = "message";
     private static final String INLINEQUERY_FIELD = "inline_query";
@@ -56,11 +64,15 @@ public class Update implements BotApiObject {
     private static final String MESSAGE_REACTION_COUNT_FIELD = "message_reaction_count";
     private static final String CHAT_BOOST_FIELD = "chat_boost";
     private static final String REMOVED_CHAT_BOOST_FIELD = "removed_chat_boost";
+    private static final String GUEST_MESSAGE_FIELD = "guest_message";
     private static final String BUSINESS_CONNECTION_FIELD = "business_connection";
     private static final String BUSINESS_MESSAGE_FIELD = "business_message";
     private static final String EDITED_BUSINESS_MESSAGE_FIELD = "edited_business_message";
     private static final String DELETED_BUSINESS_MESSAGES_FIELD = "deleted_business_messages";
     private static final String PURCHASED_PAID_MEDIA_FIELD = "purchased_paid_media";
+    private static final String MANAGED_BOT_FIELD = "managed_bot";
+    private static final String SUBSCRIPTION_FIELD = "subscription";
+    private static final String STOPPED_MESSAGE_GENERATION_FIELD = "stopped_message_generation";
 
     @JsonProperty(UPDATEID_FIELD)
     private Integer updateId;
@@ -72,19 +84,22 @@ public class Update implements BotApiObject {
     private Message message;
     /**
      * Optional.
-     * New incoming inline query
+     * New incoming inline query. Its location is included when the bot requests it using
+     * {@code needs_inline_query_location} in {@code setMySettings}.
      */
     @JsonProperty(INLINEQUERY_FIELD)
     private InlineQuery inlineQuery;
     /**
      * Optional.
-     * The result of an inline query that was chosen by a user and sent to their chat partner
+     * The result of an inline query that was chosen by a user and sent to their chat partner. To receive these updates,
+     * enable inline feedback using {@code inline_feedback_share_denominator} in {@code setMySettings}.
      */
     @JsonProperty(CHOSENINLINEQUERY_FIELD)
     private ChosenInlineQuery chosenInlineQuery;
     /**
      * Optional.
-     * New incoming callback query
+     * New incoming callback query. For buttons in messages sent by the bot, the message representation follows
+     * {@code callback_query_mode} in {@code setMySettings}; buttons sent via inline mode use {@code inline_message_id}.
      */
     @JsonProperty(CALLBACKQUERY_FIELD)
     private CallbackQuery callbackQuery;
@@ -180,6 +195,12 @@ public class Update implements BotApiObject {
     @JsonProperty(REMOVED_CHAT_BOOST_FIELD)
     private ChatBoostRemoved removedChatBoost;
     /**
+     * Optional. New guest message.
+     * The bot can use the field Message.guest_query_id and the method answerGuestQuery to send a message in response.
+     */
+    @JsonProperty(GUEST_MESSAGE_FIELD)
+    private Message guestMessage;
+    /**
      * Optional.
      * The bot was connected to or disconnected from a business account, or a user edited an existing connection with the bot
      */
@@ -209,6 +230,57 @@ public class Update implements BotApiObject {
      */
     @JsonProperty(PURCHASED_PAID_MEDIA_FIELD)
     private PaidMediaPurchased paidMediaPurchased;
+    /**
+     * Optional.
+     * A new bot was created to be managed by the bot or token of a bot was changed
+     */
+    @JsonProperty(MANAGED_BOT_FIELD)
+    private ManagedBotUpdated managedBot;
+    /**
+     * Optional.
+     * User payment subscription has changed
+     */
+    @JsonProperty(SUBSCRIPTION_FIELD)
+    private BotSubscriptionUpdated subscription;
+    /**
+     * Optional.
+     * A user asked the bot to stop the generation of a message
+     */
+    @JsonProperty(STOPPED_MESSAGE_GENERATION_FIELD)
+    private MessageGenerationStopped stoppedMessageGeneration;
+
+    /** Optional. Query from a widget in a message sent by or via the bot. */
+    @JsonProperty("widget_query")
+    private WidgetQuery widgetQuery;
+    /** Optional. Query from a forwarded shared widget. */
+    @JsonProperty("shared_widget_query")
+    private SharedWidgetQuery sharedWidgetQuery;
+
+    /** Preserves the 10.3 all-arguments constructor signature. */
+    public Update(Integer updateId, Message message, InlineQuery inlineQuery, ChosenInlineQuery chosenInlineQuery,
+                  CallbackQuery callbackQuery, Message editedMessage, Message channelPost, Message editedChannelPost,
+                  ShippingQuery shippingQuery, PreCheckoutQuery preCheckoutQuery, Poll poll, PollAnswer pollAnswer,
+                  ChatMemberUpdated myChatMember, ChatMemberUpdated chatMember, ChatJoinRequest chatJoinRequest,
+                  MessageReactionUpdated messageReaction, MessageReactionCountUpdated messageReactionCount,
+                  ChatBoostUpdated chatBoost, ChatBoostRemoved removedChatBoost, Message guestMessage,
+                  BusinessConnection businessConnection, Message businessMessage, Message editedBuinessMessage,
+                  BusinessMessagesDeleted deletedBusinessMessages, PaidMediaPurchased paidMediaPurchased,
+                  ManagedBotUpdated managedBot, BotSubscriptionUpdated subscription,
+                  MessageGenerationStopped stoppedMessageGeneration) {
+        this(updateId, message, inlineQuery, chosenInlineQuery, callbackQuery, editedMessage, channelPost, editedChannelPost,
+                shippingQuery, preCheckoutQuery, poll, pollAnswer, myChatMember, chatMember, chatJoinRequest, messageReaction,
+                messageReactionCount, chatBoost, removedChatBoost, guestMessage, businessConnection, businessMessage,
+                editedBuinessMessage, deletedBusinessMessages, paidMediaPurchased, managedBot, subscription,
+                stoppedMessageGeneration, null, null);
+    }
+
+    public boolean hasWidgetQuery() {
+        return widgetQuery != null;
+    }
+
+    public boolean hasSharedWidgetQuery() {
+        return sharedWidgetQuery != null;
+    }
 
     public boolean hasMessage() {
         return message != null;
@@ -284,5 +356,37 @@ public class Update implements BotApiObject {
 
     public boolean hasPaidMediaPurchased() {
         return paidMediaPurchased != null;
+    }
+
+    public boolean hasManagedBot() {
+        return managedBot != null;
+    }
+
+    public boolean hasMessageReaction() {
+        return messageReaction != null;
+    }
+
+    public boolean hasMessageReactionCount() {
+        return messageReactionCount != null;
+    }
+
+    public boolean hasChatBoost() {
+        return chatBoost != null;
+    }
+
+    public boolean hasRemovedChatBoost() {
+        return removedChatBoost != null;
+    }
+
+    public boolean hasGuestMessage() {
+        return guestMessage != null;
+    }
+
+    public boolean hasSubscription() {
+        return subscription != null;
+    }
+
+    public boolean hasStoppedMessageGeneration() {
+        return stoppedMessageGeneration != null;
     }
 }

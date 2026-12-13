@@ -1,8 +1,5 @@
 package org.telegram.telegrambots.meta.test;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import lombok.Data;
 import org.junit.jupiter.api.Test;
 import org.telegram.telegrambots.meta.api.methods.AnswerInlineQuery;
@@ -10,6 +7,8 @@ import org.telegram.telegrambots.meta.api.methods.send.SendLocation;
 import org.telegram.telegrambots.meta.api.objects.inlinequery.inputmessagecontent.InputLocationMessageContent;
 import org.telegram.telegrambots.meta.api.objects.inlinequery.result.InlineQueryResultArticle;
 import org.telegram.telegrambots.meta.api.objects.inlinequery.result.InlineQueryResultsButton;
+import tools.jackson.databind.MapperFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.OffsetTime;
 
@@ -22,7 +21,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * @version 1.0
  */
 public class TestSerialization {
-    private ObjectMapper mapper = new ObjectMapper();
+    private JsonMapper mapper = JsonMapper.builder()
+            .enable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
+            .build();
 
     static {
         System.setProperty("user.timezone", "EST");
@@ -34,10 +35,8 @@ public class TestSerialization {
     }
 
     @Test
-    public void test() throws JsonProcessingException {
+    public void test() {
         String time = "{\"time\":\"14:30Z\"}";
-
-        mapper.registerModule(new JavaTimeModule());
 
         OffsetTime now = OffsetTime.now().withHour(9).withMinute(0).withNano(0).withSecond(0);
         OffsetTime myTime = mapper.readValue(time, MyClass.class).time;
@@ -47,11 +46,13 @@ public class TestSerialization {
 
     //@BeforeEach
     void setUp() {
-        mapper = new ObjectMapper();
+        mapper = JsonMapper.builder()
+                .enable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
+                .build();
     }
 
     @Test
-    void testSendLocation() throws JsonProcessingException {
+    void testSendLocation() {
         SendLocation location = SendLocation.builder()
                 .chatId(12345L)
                 .latitude(20.758069)
@@ -69,12 +70,12 @@ public class TestSerialization {
         String json = mapper.writeValueAsString(location);
 
         assertNotNull(json);
-        assertEquals("{\"chat_id\":\"12345\",\"latitude\":20.758069,\"longitude\":-0.005702,\"disable_notification\":true,\"reply_to_message_id\":1,\"live_period\":100,\"allow_sending_without_reply\":true,\"horizontal_accuracy\":65.0,\"heading\":125,\"proximity_alert_radius\":100,\"method\":\"sendlocation\"}",
+        assertEquals("{\"allow_sending_without_reply\":true,\"chat_id\":\"12345\",\"disable_notification\":true,\"heading\":125,\"horizontal_accuracy\":65.0,\"latitude\":20.758069,\"live_period\":100,\"longitude\":-0.005702,\"method\":\"sendlocation\",\"proximity_alert_radius\":100,\"reply_to_message_id\":1}",
                 json);
     }
 
     @Test
-    void testAnswerInlineLocation() throws JsonProcessingException {
+    void testAnswerInlineLocation() {
         AnswerInlineQuery inlineQuery = AnswerInlineQuery
                 .builder()
                 .inlineQueryId("12345")
@@ -103,7 +104,7 @@ public class TestSerialization {
         String json = mapper.writeValueAsString(inlineQuery);
 
         assertNotNull(json);
-        assertEquals("{\"inline_query_id\":\"12345\",\"results\":[{\"type\":\"article\",\"id\":\"1\",\"title\":\"Title\",\"input_message_content\":{\"latitude\":20.758069,\"longitude\":-0.005702,\"horizontal_accuracy\":65.0}}],\"cache_time\":1,\"is_personal\":true,\"next_offset\":\"2\",\"button\":{\"text\":\"switch\",\"start_parameter\":\"parameter\"},\"method\":\"answerInlineQuery\"}",
+        assertEquals("{\"button\":{\"start_parameter\":\"parameter\",\"text\":\"switch\"},\"cache_time\":1,\"inline_query_id\":\"12345\",\"is_personal\":true,\"method\":\"answerInlineQuery\",\"next_offset\":\"2\",\"results\":[{\"id\":\"1\",\"input_message_content\":{\"horizontal_accuracy\":65.0,\"latitude\":20.758069,\"longitude\":-0.005702},\"title\":\"Title\",\"type\":\"article\"}]}",
                 json);
     }
 }

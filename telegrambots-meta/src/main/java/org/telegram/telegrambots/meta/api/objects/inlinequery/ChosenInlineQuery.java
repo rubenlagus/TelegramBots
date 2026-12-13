@@ -12,14 +12,15 @@ import lombok.ToString;
 import lombok.experimental.SuperBuilder;
 import lombok.extern.jackson.Jacksonized;
 import org.telegram.telegrambots.meta.api.interfaces.BotApiObject;
-import org.telegram.telegrambots.meta.api.objects.Location;
 import org.telegram.telegrambots.meta.api.objects.User;
+import org.telegram.telegrambots.meta.api.objects.location.Location;
 
 /**
  * @author Ruben Bermudez
  * @version 1.0
  * Represents a result of an inline query that was chosen by the user and sent to their chat
- * partner.
+ * partner. These updates are delivered only when inline feedback is enabled using
+ * {@code inline_feedback_share_denominator} in {@code setMySettings}.
  */
 @EqualsAndHashCode(callSuper = false)
 @Getter
@@ -44,7 +45,7 @@ public class ChosenInlineQuery implements BotApiObject {
     @NonNull
     private User from; ///< The user that chose the result.
     @JsonProperty(LOCATION_FIELD)
-    private Location location; ///< Optional. Sender location, only for bots that require user location
+    private Location location; ///< Optional. Sender location, only for bots that request it via @BotFather or setMySettings
     /**
      * Optional.
      * Identifier of the sent inline message.

@@ -12,14 +12,15 @@ import lombok.ToString;
 import lombok.experimental.SuperBuilder;
 import lombok.extern.jackson.Jacksonized;
 import org.telegram.telegrambots.meta.api.interfaces.BotApiObject;
-import org.telegram.telegrambots.meta.api.objects.Location;
 import org.telegram.telegrambots.meta.api.objects.User;
+import org.telegram.telegrambots.meta.api.objects.location.Location;
 
 /**
  * @author Ruben Bermudez
  * @version 1.0
  * This object represents an incoming inline query. When the user sends an empty query, your
- * bot could return some default or trending results.
+ * bot could return some default or trending results. The sender's location is included only when the bot requests it
+ * using {@code needs_inline_query_location} in {@code setMySettings}.
  */
 @EqualsAndHashCode(callSuper = false)
 @Getter
@@ -45,7 +46,7 @@ public class InlineQuery implements BotApiObject {
     @NonNull
     private User from; ///< Sender
     @JsonProperty(LOCATION_FIELD)
-    private Location location; ///< Optional. Sender location, only for bots that request user location
+    private Location location; ///< Optional. Sender location, only for bots that request it via @BotFather or setMySettings
     @JsonProperty(QUERY_FIELD)
     @NonNull
     private String query; ///< Text of the query

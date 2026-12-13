@@ -2,6 +2,7 @@ package org.telegram.telegrambots.meta.api.methods.send;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
@@ -16,11 +17,13 @@ import lombok.extern.jackson.Jacksonized;
 import org.telegram.telegrambots.meta.api.objects.InputFile;
 import org.telegram.telegrambots.meta.api.objects.MessageEntity;
 import org.telegram.telegrambots.meta.api.objects.ReplyParameters;
+import org.telegram.telegrambots.meta.api.objects.ephemeral.EphemeralMessageParameters;
 import org.telegram.telegrambots.meta.api.objects.message.Message;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.ReplyKeyboard;
+import org.telegram.telegrambots.meta.api.objects.suggestedpost.SuggestedPostParameters;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiRequestException;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiValidationException;
-import org.telegram.telegrambots.meta.util.Validations;
+import org.telegram.telegrambots.meta.util.SendMessageValidations;
 
 import java.util.List;
 
@@ -39,7 +42,7 @@ import java.util.List;
 @Jacksonized
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public class SendDocument extends SendMediaBotMethod<Message> {
+public class SendDocument extends SendMediaBotMethod<Message> implements CallbackReplyMethod {
     public static final String PATH = "senddocument";
 
     public static final String DOCUMENT_FIELD = "document";
@@ -50,13 +53,18 @@ public class SendDocument extends SendMediaBotMethod<Message> {
     public static final String DISABLECONTENTTYPEDETECTION_FIELD = "disable_content_type_detection";
     public static final String BUSINESS_CONNECTION_ID_FIELD = "business_connection_id";
 
-    @NonNull
     private String chatId; ///< Unique identifier for the chat to send the message to or Username for the channel to send the message to
     /**
      * Unique identifier for the target message thread (topic) of the forum;
      * for forum supergroups only
      */
     private Integer messageThreadId;
+    /**
+     * Optional.
+     * Identifier of the direct messages topic to which the message will be sent;
+     * required if the message is sent to a direct messages chat
+     */
+    private Integer directMessagesTopicId;
     @NonNull
     private InputFile document; ///< File file to send. file_id as String to resend a file that is already on the Telegram servers or Url to upload it
     private String caption; ///< Optional. Document caption (may also be used when resending documents by file_id), 0-200 characters
@@ -75,8 +83,8 @@ public class SendDocument extends SendMediaBotMethod<Message> {
      * Thumbnail of the file sent. The thumbnail should be in JPEG format and less than 200 kB in size.
      * A thumbnail’s width and height should not exceed 320.
      * Ignored if the file is not uploaded using multipart/form-data.
-     * Thumbnails can’t be reused and can be only uploaded as a new file, so you can pass “attach://<file_attach_name>”
-     * if the thumbnail was uploaded using multipart/form-data under <file_attach_name>.
+     * Thumbnails can’t be reused and can be only uploaded as a new file, so you can pass “attach://&lt;file_attach_name&gt;”
+     * if the thumbnail was uploaded using multipart/form-data under &lt;file_attach_name&gt;.
      */
     private InputFile thumbnail;
     @Singular
@@ -106,6 +114,25 @@ public class SendDocument extends SendMediaBotMethod<Message> {
      */
     private Boolean allowPaidBroadcast;
     
+    /**
+     * Optional
+     * A JSON-serialized object containing the parameters of the suggested post to send;
+     * for direct messages chats only
+     */
+    private SuggestedPostParameters suggestedPostParameters;
+    /**
+     * Optional.
+     * A JSON-serialized object containing the parameters of the ephemeral message to send
+     */
+    @JsonProperty(EPHEMERAL_MESSAGE_PARAMETERS_FIELD)
+    private EphemeralMessageParameters ephemeralMessageParameters;
+
+    @Tolerate
+    public SendDocument(String chatId, @NonNull InputFile document) {
+        this(document);
+        this.chatId = chatId;
+    }
+
     @Tolerate
     public void setChatId(@NonNull Long chatId) {
         this.chatId = chatId.toString();
@@ -126,7 +153,7 @@ public class SendDocument extends SendMediaBotMethod<Message> {
 
     @Override
     public void validate() throws TelegramApiValidationException {
-        Validations.requiredChatId(chatId, this);
+        SendMessageValidations.validateChatId(chatId, businessConnectionId, ephemeralMessageParameters, this);
 
         if (parseMode != null && (captionEntities != null && !captionEntities.isEmpty()) ) {
             throw new TelegramApiValidationException("Parse mode can't be enabled if Entities are provided", this);
@@ -141,8 +168,11 @@ public class SendDocument extends SendMediaBotMethod<Message> {
         if (replyMarkup != null) {
             replyMarkup.validate();
         }
-        if (replyParameters != null) {
+        if (replyParameters != null && !isCallbackOnly()) {
             replyParameters.validate();
+        }
+        if (ephemeralMessageParameters != null) {
+            ephemeralMessageParameters.validate();
         }
     }
 
@@ -161,11 +191,64 @@ public class SendDocument extends SendMediaBotMethod<Message> {
         return PATH;
     }
 
+    /**
+     * @deprecated Use {@link #setEphemeralMessageParameters(EphemeralMessageParameters)} instead
+     */
+    @Deprecated
+    @Tolerate
+    public void setReceiverUserId(Long receiverUserId) {
+        orCreateEphemeralMessageParameters().setReceiverUserId(receiverUserId);
+    }
+
+    /**
+     * @deprecated Use {@link #setEphemeralMessageParameters(EphemeralMessageParameters)} instead
+     */
+    @Deprecated
+    @Tolerate
+    public void setCallbackQueryId(String callbackQueryId) {
+        orCreateEphemeralMessageParameters().setCallbackQueryId(callbackQueryId);
+    }
+
+    private EphemeralMessageParameters orCreateEphemeralMessageParameters() {
+        if (ephemeralMessageParameters == null) {
+            ephemeralMessageParameters = new EphemeralMessageParameters();
+        }
+        return ephemeralMessageParameters;
+    }
+
     public static abstract class SendDocumentBuilder<C extends SendDocument, B extends SendDocumentBuilder<C, B>> extends SendMediaBotMethodBuilder<Message, C, B> {
         @Tolerate
         public SendDocumentBuilder<C, B> chatId(@NonNull Long chatId) {
             this.chatId = chatId.toString();
             return this;
         }
+
+        /**
+         * @deprecated Use {@link #ephemeralMessageParameters(EphemeralMessageParameters)} instead
+         */
+        @Deprecated
+        @Tolerate
+        public SendDocumentBuilder<C, B> receiverUserId(Long receiverUserId) {
+            orCreateEphemeralMessageParameters().setReceiverUserId(receiverUserId);
+            return this;
+        }
+
+        /**
+         * @deprecated Use {@link #ephemeralMessageParameters(EphemeralMessageParameters)} instead
+         */
+        @Deprecated
+        @Tolerate
+        public SendDocumentBuilder<C, B> callbackQueryId(String callbackQueryId) {
+            orCreateEphemeralMessageParameters().setCallbackQueryId(callbackQueryId);
+            return this;
+        }
+
+        private EphemeralMessageParameters orCreateEphemeralMessageParameters() {
+            if (this.ephemeralMessageParameters == null) {
+                this.ephemeralMessageParameters = new EphemeralMessageParameters();
+            }
+            return this.ephemeralMessageParameters;
+        }
+
     }
 }

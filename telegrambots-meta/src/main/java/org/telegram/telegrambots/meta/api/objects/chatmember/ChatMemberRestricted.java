@@ -48,6 +48,9 @@ public class ChatMemberRestricted implements ChatMember {
     private static final String CANPINMESSAGES_FIELD = "can_pin_messages";
     private static final String CANMANAGETOPICS_FIELD = "can_manage_topics";
     private static final String UNTILDATE_FIELD = "until_date";
+    private static final String TAG_FIELD = "tag";
+    private static final String CANEDITTAG_FIELD = "can_edit_tag";
+    private static final String CAN_REACT_TO_MESSAGES_FIELD = "can_react_to_messages";
 
     private static final String CANSENDMEDIAMESSAGES_FIELD = "can_send_media_messages";
 
@@ -102,12 +105,12 @@ public class ChatMemberRestricted implements ChatMember {
     @JsonProperty(CANSENDVOICENOTES_FIELD)
     private Boolean canSendVoiceNotes;
     /**
-     * True, if the user is allowed to send polls
+     * True, if the user is allowed to send polls and checklists
      */
     @JsonProperty(CANSENDPOLLS_FIELD)
     private Boolean canSendPolls;
     /**
-     * True, if the user is allowed to send animations, games, stickers and use inline bots
+     * True, if the user is allowed to send animations, games, stickers, widgets and use inline bots
      */
     @JsonProperty(CANSENDOTHERMESSAGES_FIELD)
     private Boolean canSendOtherMessages;
@@ -141,4 +144,20 @@ public class ChatMemberRestricted implements ChatMember {
      */
     @JsonProperty(UNTILDATE_FIELD)
     private Integer untilDate;
+    /**
+     * Optional.
+     * Tag of the member
+     */
+    @JsonProperty(TAG_FIELD)
+    private String tag;
+    /**
+     * True, if the user is allowed to edit their own tag
+     */
+    @JsonProperty(CANEDITTAG_FIELD)
+    private Boolean canEditTag;
+    /**
+     * True, if the user is allowed to react to messages
+     */
+    @JsonProperty(CAN_REACT_TO_MESSAGES_FIELD)
+    private Boolean canReactToMessages;
 }

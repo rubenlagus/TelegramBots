@@ -19,6 +19,8 @@ import lombok.experimental.SuperBuilder;
 import org.telegram.telegrambots.meta.api.interfaces.BotApiObject;
 import org.telegram.telegrambots.meta.api.interfaces.Validable;
 import org.telegram.telegrambots.meta.api.objects.MessageEntity;
+import org.telegram.telegrambots.meta.api.objects.polls.input.InputPollMedia;
+import org.telegram.telegrambots.meta.api.objects.polls.input.InputPollOptionMedia;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiValidationException;
 
 import java.io.File;
@@ -51,9 +53,15 @@ import java.util.List;
         @JsonSubTypes.Type(value = InputMediaAudio.class, name = "audio"),
         @JsonSubTypes.Type(value = InputMediaDocument.class, name = "document"),
         @JsonSubTypes.Type(value = InputMediaPhoto.class, name = "photo"),
-        @JsonSubTypes.Type(value = InputMediaVideo.class, name = "video")
+        @JsonSubTypes.Type(value = InputMediaVideo.class, name = "video"),
+        @JsonSubTypes.Type(value = InputMediaLivePhoto.class, name = "live_photo"),
+        @JsonSubTypes.Type(value = InputMediaLocation.class, name = "location"),
+        @JsonSubTypes.Type(value = InputMediaVenue.class, name = "venue"),
+        @JsonSubTypes.Type(value = InputMediaSticker.class, name = "sticker"),
+        @JsonSubTypes.Type(value = InputMediaVoiceNote.class, name = "voice_note")
 })
-public abstract class InputMedia implements Validable, BotApiObject {
+public abstract class InputMedia implements Validable, BotApiObject, InputPollMedia, InputPollOptionMedia {
+    private static final long serialVersionUID = -5296417343662797815L;
     public static final String TYPE_FIELD = "type";
     public static final String MEDIA_FIELD = "media";
     public static final String CAPTION_FIELD = "caption";
@@ -62,8 +70,8 @@ public abstract class InputMedia implements Validable, BotApiObject {
 
     /**
      * File to send. Pass a file_id to send a file that exists on the Telegram servers (recommended),
-     * pass an HTTP URL for Telegram to get a file from the Internet, or pass "attach://<file_attach_name>"
-     * to upload a new one using multipart/form-data under <file_attach_name> name.
+     * pass an HTTP URL for Telegram to get a file from the Internet, or pass "attach://&lt;file_attach_name&gt;"
+     * to upload a new one using multipart/form-data under &lt;file_attach_name&gt; name.
      */
     @JsonProperty(MEDIA_FIELD)
     @NonNull
@@ -149,6 +157,20 @@ public abstract class InputMedia implements Validable, BotApiObject {
 
     @Override
     public void validate() throws TelegramApiValidationException {
+        validateMediaReference();
+        if (parseMode != null && (captionEntities != null && !captionEntities.isEmpty())) {
+            throw new TelegramApiValidationException("Parse mode can't be enabled if Entities are provided", this);
+        }
+    }
+
+    /**
+     * Validates the media reference without checking caption options that are ignored by rich blocks.
+     */
+    public void validateForRichBlock() throws TelegramApiValidationException {
+        validateMediaReference();
+    }
+
+    protected void validateMediaReference() throws TelegramApiValidationException {
         if (isNewMedia) {
             if (mediaName == null || mediaName.isEmpty()) {
                 throw new TelegramApiValidationException("Media name can't be empty", this);
@@ -156,11 +178,8 @@ public abstract class InputMedia implements Validable, BotApiObject {
             if (newMediaFile == null && newMediaStream == null) {
                 throw new TelegramApiValidationException("Media can't be empty", this);
             }
-        } else if (media.isEmpty()) {
+        } else if (media == null || media.isEmpty()) {
             throw new TelegramApiValidationException("Media can't be empty", this);
-        }
-        if (parseMode != null && (captionEntities != null && !captionEntities.isEmpty())) {
-            throw new TelegramApiValidationException("Parse mode can't be enabled if Entities are provided", this);
         }
     }
 

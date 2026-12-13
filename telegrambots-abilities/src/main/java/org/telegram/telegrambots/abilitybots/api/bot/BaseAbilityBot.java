@@ -3,15 +3,18 @@ package org.telegram.telegrambots.abilitybots.api.bot;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableList.Builder;
 import com.google.common.collect.ImmutableMap;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.telegram.telegrambots.abilitybots.api.db.DBContext;
 import org.telegram.telegrambots.abilitybots.api.objects.Ability;
+import org.telegram.telegrambots.abilitybots.api.objects.Flag;
 import org.telegram.telegrambots.abilitybots.api.objects.Locality;
 import org.telegram.telegrambots.abilitybots.api.objects.MessageContext;
 import org.telegram.telegrambots.abilitybots.api.objects.Privacy;
 import org.telegram.telegrambots.abilitybots.api.objects.Reply;
 import org.telegram.telegrambots.abilitybots.api.objects.ReplyCollection;
+import org.telegram.telegrambots.abilitybots.api.objects.ReplyFlow;
 import org.telegram.telegrambots.abilitybots.api.objects.Stats;
 import org.telegram.telegrambots.abilitybots.api.sender.SilentSender;
 import org.telegram.telegrambots.abilitybots.api.toggle.AbilityToggle;
@@ -21,13 +24,16 @@ import org.telegram.telegrambots.abilitybots.api.util.Pair;
 import org.telegram.telegrambots.abilitybots.api.util.Trio;
 import org.telegram.telegrambots.longpolling.util.LongPollingSingleThreadUpdateConsumer;
 import org.telegram.telegrambots.meta.api.methods.groupadministration.GetChatAdministrators;
-import org.telegram.telegrambots.meta.api.objects.message.Message;
+import org.telegram.telegrambots.meta.api.methods.AnswerCallbackQuery;
+import org.telegram.telegrambots.meta.api.methods.widget.AnswerWidgetQuery;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.api.objects.User;
 import org.telegram.telegrambots.meta.api.objects.chatmember.ChatMemberAdministrator;
 import org.telegram.telegrambots.meta.api.objects.chatmember.ChatMemberOwner;
+import org.telegram.telegrambots.meta.api.objects.message.Message;
 import org.telegram.telegrambots.meta.generics.TelegramClient;
 
+import java.io.Serializable;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -127,6 +133,10 @@ public abstract class BaseAbilityBot implements AbilityExtension, LongPollingSin
     // Reply registry
     private List<Reply> replies;
 
+    // Whether abilities, replies and stats have been registered
+    @Getter(AccessLevel.NONE)
+    private volatile boolean registered;
+
     public abstract long creatorId();
 
     protected BaseAbilityBot(TelegramClient telegramClient, String botUsername, DBContext db, AbilityToggle toggle) {
@@ -137,20 +147,37 @@ public abstract class BaseAbilityBot implements AbilityExtension, LongPollingSin
         this.silent = new SilentSender(telegramClient);
     }
 
+    /**
+     * Registers the abilities, replies and stats of this bot.
+     * <p>
+     * Calling this method is optional: the registration also happens automatically on the first consumed update.
+     * Subsequent calls are no-ops.
+     */
     public void onRegister() {
-        registerAbilities();
-        initStats();
+        ensureRegistered();
+    }
+
+    private void ensureRegistered() {
+        if (!registered) {
+            synchronized (this) {
+                if (!registered) {
+                    registerAbilities();
+                    initStats();
+                    registered = true;
+                }
+            }
+        }
     }
 
     /**
-     * @return the map of <ID,User>
+     * @return the map of {@code <ID, User>}
      */
     public Map<Long, User> users() {
         return db.getMap(USERS);
     }
 
     /**
-     * @return the map of <Username,ID>
+     * @return the map of {@code <Username, ID>}
      */
     public Map<String, Long> userIds() {
         return db.getMap(USER_ID);
@@ -179,6 +206,7 @@ public abstract class BaseAbilityBot implements AbilityExtension, LongPollingSin
      */
     @Override
     public void consume(Update update) {
+        ensureRegistered();
         log.debug(format("[%s] New update [%s] received at %s", botUsername, update.getUpdateId(), now()));
         log.debug(update.toString());
         long millisStarted = System.currentTimeMillis();
@@ -188,6 +216,7 @@ public abstract class BaseAbilityBot implements AbilityExtension, LongPollingSin
                 .filter(this::checkBlacklist)
                 .map(this::addUser)
                 .filter(this::filterReply)
+                .filter(this::skipUnhandledChatlessCallback)
                 .filter(this::hasUser)
                 .map(this::getAbility)
                 .filter(this::validateAbility)
@@ -210,12 +239,14 @@ public abstract class BaseAbilityBot implements AbilityExtension, LongPollingSin
     public Privacy getPrivacy(Update update, long id) {
         return isCreator(id) ?
             Privacy.CREATOR : isAdmin(id) ?
+            Privacy.ADMIN : (update.hasChannelPost() || update.hasEditedChannelPost()) ?
             Privacy.ADMIN : (isGroupUpdate(update) || isSuperGroupUpdate(update)) && isGroupAdmin(update, id) ?
             Privacy.GROUP_ADMIN : Privacy.PUBLIC;
     }
 
     public boolean isGroupAdmin(Update update, long id) {
-        return isGroupAdmin(getChatId(update), id);
+        Long chatId = getChatId(update);
+        return chatId != null && isGroupAdmin(chatId, id);
     }
 
     public boolean isGroupAdmin(long chatId, long id) {
@@ -489,30 +520,93 @@ public abstract class BaseAbilityBot implements AbilityExtension, LongPollingSin
         boolean isOk = abilityTokens == 0 || (tokens.length > 0 && tokens.length == abilityTokens);
 
         if (!isOk)
-            silent.send(
-                    getLocalizedMessage(
-                            CHECK_INPUT_FAIL,
-                            AbilityUtils.getUser(trio.a()).getLanguageCode(),
-                            abilityTokens, abilityTokens == 1 ? "input" : "inputs"),
-                    getChatId(trio.a()));
+            onInputViolation(trio.a(), trio.b());
         return isOk;
+    }
+
+    /**
+     * Called when user input doesn't match the required number of arguments for the ability.
+     * <p>
+     *  Deafult implementation sends  localized
+     * {@link org.telegram.telegrambots.abilitybots.api.util.AbilityMessageCodes#CHECK_INPUT_FAIL}
+     * message to the user.
+     * <p>
+     * Override this method to custom handle input errors (e.g. send usage example or do nothing).
+     *
+     * @param update  update that caused the violation
+     * @param ability ability that was attempted to be executed
+     */
+    protected void onInputViolation(Update update, Ability ability) {
+        if (answerWidgetQuery(update)) {
+            return;
+        }
+        if (answerCallbackQuery(update)) {
+            return;
+        }
+        Long chatId = getChatId(update);
+        if (chatId == null) {
+            return;
+        }
+        int abilityTokens = ability.tokens();
+        silent.send(
+                getLocalizedMessage(
+                        CHECK_INPUT_FAIL,
+                        AbilityUtils.getUser(update).getLanguageCode(),
+                        abilityTokens, abilityTokens == 1 ? "input" : "inputs"),
+                chatId);
     }
 
     boolean checkLocality(Trio<Update, Ability, String[]> trio) {
         Update update = trio.a();
-        Locality locality = isUserMessage(update) ? Locality.USER : Locality.GROUP;
         Locality abilityLocality = trio.b().locality();
-
-        boolean isOk = abilityLocality == Locality.ALL || locality == abilityLocality;
+        Boolean widgetUserMessage = AbilityUtils.isWidgetQueryFromUserChat(update);
+        boolean widgetUpdate = Flag.WIDGET_QUERY.test(update) || Flag.SHARED_WIDGET_QUERY.test(update);
+        boolean callbackLocalityUnknown = Flag.CALLBACK_QUERY.test(update)
+                && update.getCallbackQuery().getMessage() == null;
+        boolean isOk;
+        if ((widgetUpdate && widgetUserMessage == null) || callbackLocalityUnknown) {
+            isOk = abilityLocality == Locality.ALL;
+        } else {
+            Locality locality = (widgetUpdate ? widgetUserMessage : isUserMessage(update)) ? Locality.USER : Locality.GROUP;
+            isOk = abilityLocality == Locality.ALL || locality == abilityLocality;
+        }
 
         if (!isOk)
-            silent.send(
-                    getLocalizedMessage(
-                            CHECK_LOCALITY_FAIL,
-                            AbilityUtils.getUser(trio.a()).getLanguageCode(),
-                            abilityLocality.toString().toLowerCase()),
-                    getChatId(trio.a()));
+            onLocalityViolation(trio.a(), trio.b());
         return isOk;
+    }
+
+    /**
+     * Called when the user tries to use ability in locality that isn't allowed
+     * (e.g. using {@link Locality#GROUP} ability in private chat).
+     * <p>
+     * Deafult implementation sends localized
+     * {@link org.telegram.telegrambots.abilitybots.api.util.AbilityMessageCodes#CHECK_LOCALITY_FAIL}
+     * message to the user.
+     * <p>
+     * Override this method to custom handle locality errors (e.g. silent ignore in groups).
+     *
+     * @param update   update that caused the violation
+     * @param ability ability that was attempted to be executed
+     */
+    protected void onLocalityViolation(Update update, Ability ability) {
+        if (answerCallbackQuery(update)) {
+            return;
+        }
+        if (answerWidgetQuery(update)) {
+            return;
+        }
+        Long chatId = getChatId(update);
+        if (chatId != null) {
+            String message = ability.localityViolationMessage();
+            if (message == null) {
+                message = getLocalizedMessage(
+                        CHECK_LOCALITY_FAIL,
+                        AbilityUtils.getUser(update).getLanguageCode(),
+                        ability.locality().toString().toLowerCase());
+            }
+            silent.send(message, chatId);
+        }
     }
 
     boolean checkPrivacy(Trio<Update, Ability, String[]> trio) {
@@ -526,12 +620,69 @@ public abstract class BaseAbilityBot implements AbilityExtension, LongPollingSin
         boolean isOk = privacy.compareTo(trio.b().privacy()) >= 0;
 
         if (!isOk)
-            silent.send(
-                    getLocalizedMessage(
-                            CHECK_PRIVACY_FAIL,
-                            AbilityUtils.getUser(trio.a()).getLanguageCode()),
-                    getChatId(trio.a()));
+            onPrivacyViolation(trio.a(), trio.b());
         return isOk;
+    }
+
+    /**
+     * Called when the user doesn't have required {@link Privacy} level to execute the ability.
+     * <p>
+     * Deafult implementation sends localized
+     * {@link org.telegram.telegrambots.abilitybots.api.util.AbilityMessageCodes#CHECK_PRIVACY_FAIL}
+     * message to the user.
+     * <p>
+     * Override this method to custom handle privacy errors (e.g. log the attempt or ban the user).
+     *
+     * @param update  update that caused the violation
+     * @param ability ability that was attempted to be executed
+     */
+    protected void onPrivacyViolation(Update update, Ability ability) {
+        if (answerCallbackQuery(update)) {
+            return;
+        }
+        if (answerWidgetQuery(update)) {
+            return;
+        }
+        Long chatId = getChatId(update);
+        if (chatId == null) {
+            return;
+        }
+        silent.send(
+                getLocalizedMessage(
+                        CHECK_PRIVACY_FAIL,
+                        AbilityUtils.getUser(update).getLanguageCode()),
+                chatId);
+    }
+
+    private boolean answerWidgetQuery(Update update) {
+        if (Flag.WIDGET_QUERY.test(update)) {
+            silent.execute(AnswerWidgetQuery.builder().widgetQueryId(update.getWidgetQuery().getId()).build());
+            return true;
+        }
+        if (Flag.SHARED_WIDGET_QUERY.test(update)) {
+            silent.execute(AnswerWidgetQuery.builder().widgetQueryId(update.getSharedWidgetQuery().getId()).build());
+            return true;
+        }
+        return false;
+    }
+
+    private boolean answerCallbackQuery(Update update) {
+        if (Flag.CALLBACK_QUERY.test(update) && getChatId(update) == null) {
+            String callbackQueryId = update.getCallbackQuery().getId();
+            if (callbackQueryId != null) {
+                silent.execute(AnswerCallbackQuery.builder().callbackQueryId(callbackQueryId).build());
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private boolean skipUnhandledChatlessCallback(Update update) {
+        if (Flag.CALLBACK_QUERY.test(update) && getChatId(update) == null) {
+            answerCallbackQuery(update);
+            return false;
+        }
+        return true;
     }
 
     boolean validateAbility(Trio<Update, Ability, String[]> trio) {
@@ -541,8 +692,8 @@ public abstract class BaseAbilityBot implements AbilityExtension, LongPollingSin
     Trio<Update, Ability, String[]> getAbility(Update update) {
         // Handle updates without messages
         // Passing through this function means that the global flags have passed
-        Message msg = update.getMessage();
-        if (!update.hasMessage() || !msg.hasText())
+        Message msg = AbilityUtils.getMessage(update);
+        if (msg == null || !msg.hasText())
             return Trio.of(update, abilities.get(DEFAULT), new String[]{});
 
         Ability ability;
@@ -602,6 +753,7 @@ public abstract class BaseAbilityBot implements AbilityExtension, LongPollingSin
     private boolean hasUser(Update update) {
         // Valid updates without users should return an empty user
         // Updates that are not recognized by the getUser method will throw an exception
+        if (update.hasChannelPost() || update.hasEditedChannelPost()) return true;
         return !AbilityUtils.getUser(update).equals(EMPTY_USER);
     }
 
@@ -618,6 +770,35 @@ public abstract class BaseAbilityBot implements AbilityExtension, LongPollingSin
     }
 
     boolean filterReply(Update update) {
+        if (Flag.CALLBACK_QUERY.test(update)) {
+            try (AbilityUtils.ReplyFlowKeyScope ignored = AbilityUtils.pinReplyFlowKey(
+                    update, db, db.<Serializable, Integer>getMap(ReplyFlow.ReplyFlowBuilder.STATES))) {
+                return filterCallbackReplies(update);
+            }
+        }
+        return filterReplies(update);
+    }
+
+    private boolean filterCallbackReplies(Update update) {
+        boolean unconsumed = true;
+        for (Reply reply : replies) {
+            boolean matches = runSilently(() -> reply.isOkFor(update), reply.name());
+            if (!matches) {
+                AbilityUtils.discardReplyFlowKeyCandidate(update);
+                continue;
+            }
+            AbilityUtils.commitReplyFlowKey(update);
+            boolean replyResult = runSilently(() -> {
+                reply.actOn(this, update);
+                updateReplyStats(reply);
+                return false;
+            }, reply.name());
+            unconsumed = unconsumed && replyResult;
+        }
+        return unconsumed;
+    }
+
+    private boolean filterReplies(Update update) {
         return replies.stream()
                 .filter(reply -> runSilently(() -> reply.isOkFor(update), reply.name()))
                 .map(reply -> runSilently(() -> {

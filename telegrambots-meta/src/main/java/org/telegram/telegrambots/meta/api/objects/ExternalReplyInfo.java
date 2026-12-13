@@ -13,16 +13,20 @@ import lombok.experimental.SuperBuilder;
 import lombok.extern.jackson.Jacksonized;
 import org.telegram.telegrambots.meta.api.interfaces.BotApiObject;
 import org.telegram.telegrambots.meta.api.objects.chat.Chat;
+import org.telegram.telegrambots.meta.api.objects.checklist.Checklist;
 import org.telegram.telegrambots.meta.api.objects.games.Animation;
 import org.telegram.telegrambots.meta.api.objects.games.Game;
 import org.telegram.telegrambots.meta.api.objects.giveaway.Giveaway;
 import org.telegram.telegrambots.meta.api.objects.giveaway.GiveawayWinners;
+import org.telegram.telegrambots.meta.api.objects.location.Location;
 import org.telegram.telegrambots.meta.api.objects.messageorigin.MessageOrigin;
 import org.telegram.telegrambots.meta.api.objects.payments.Invoice;
 import org.telegram.telegrambots.meta.api.objects.payments.paidmedia.PaidMediaInfo;
+import org.telegram.telegrambots.meta.api.objects.photo.PhotoSize;
 import org.telegram.telegrambots.meta.api.objects.polls.Poll;
 import org.telegram.telegrambots.meta.api.objects.stickers.Sticker;
 import org.telegram.telegrambots.meta.api.objects.stories.Story;
+import org.telegram.telegrambots.meta.api.objects.widget.Widget;
 
 import java.util.List;
 
@@ -41,6 +45,7 @@ import java.util.List;
 @Jacksonized
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class ExternalReplyInfo implements BotApiObject {
+    private static final long serialVersionUID = -4148306810767063117L;
     private static final String ORIGIN_FIELD = "origin";
     private static final String CHAT_FIELD = "chat";
     private static final String MESSAGE_ID_FIELD = "message_id";
@@ -51,6 +56,7 @@ public class ExternalReplyInfo implements BotApiObject {
     private static final String PHOTO_FIELD = "photo";
     private static final String STICKER_FIELD = "sticker";
     private static final String STORY_FIELD = "story";
+    private static final String LIVE_PHOTO_FIELD = "live_photo";
     private static final String VIDEO_FIELD = "video";
     private static final String VIDEO_NOTE_FIELD = "video_note";
     private static final String VOICE_FIELD = "voice";
@@ -65,6 +71,7 @@ public class ExternalReplyInfo implements BotApiObject {
     private static final String POLL_FIELD = "poll";
     private static final String VENUE_FIELD = "venue";
     private static final String PAID_MEDIA_FIELD = "paid_media";
+    private static final String CHECKLIST_FIELD = "checklist";
 
     /**
      * Origin of the message replied to by the given message
@@ -125,6 +132,11 @@ public class ExternalReplyInfo implements BotApiObject {
      */
     @JsonProperty(STORY_FIELD)
     private Story story;
+    /**
+     * Optional. Message is a live photo, information about the live photo
+     */
+    @JsonProperty(LIVE_PHOTO_FIELD)
+    private LivePhoto livePhoto;
     /**
      * Optional.
      * Message is a video, information about the video
@@ -209,6 +221,33 @@ public class ExternalReplyInfo implements BotApiObject {
      */
     @JsonProperty(PAID_MEDIA_FIELD)
     private PaidMediaInfo paidMedia;
+    /**
+     * Optional.
+     * Message is a checklist
+     */
+    @JsonProperty(CHECKLIST_FIELD)
+    private Checklist checklist;
+
+    /** Optional. Information about the HTML widget in the original message. */
+    @JsonProperty("widget")
+    private Widget widget;
+
+    /** Preserves the 10.3 all-arguments constructor signature. */
+    public ExternalReplyInfo(MessageOrigin origin, Chat chat, Integer messageId, LinkPreviewOptions linkPreviewOptions,
+                             Animation animation, Audio audio, Document document, List<PhotoSize> photo, Sticker sticker,
+                             Story story, LivePhoto livePhoto, Video video, VideoNote videoNote, Voice voice,
+                             Boolean hasMediaSpoiler, Contact contact, Dice dice, Game game, Giveaway giveaway,
+                             GiveawayWinners giveawayWinners, Invoice invoice, Location location, Poll poll, Venue venue,
+                             PaidMediaInfo paidMedia, Checklist checklist) {
+        this(origin, chat, messageId, linkPreviewOptions, animation, audio, document, photo, sticker, story, livePhoto, video,
+                videoNote, voice, hasMediaSpoiler, contact, dice, game, giveaway, giveawayWinners, invoice, location, poll,
+                venue, paidMedia, checklist, null);
+    }
+
+    @JsonIgnore
+    public boolean hasWidget() {
+        return widget != null;
+    }
 
 
     @JsonIgnore
@@ -309,5 +348,15 @@ public class ExternalReplyInfo implements BotApiObject {
     @JsonIgnore
     private boolean hasStory() {
         return story != null;
+    }
+
+    @JsonIgnore
+    public boolean hasLivePhoto() {
+        return livePhoto != null;
+    }
+
+    @JsonIgnore
+    public boolean hasChecklist() {
+        return checklist != null;
     }
 }

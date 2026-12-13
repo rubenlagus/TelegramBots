@@ -49,6 +49,9 @@ public class ChatMemberAdministrator implements ChatMember {
     private static final String CAN_POST_STORIES_FIELD = "can_post_stories";
     private static final String CAN_EDIT_STORIES_FIELD = "can_edit_stories";
     private static final String CAN_DELETE_STORIES_FIELD = "can_delete_stories";
+    private static final String CAN_MANAGE_DIRECT_MESSAGES_FIELD = "can_manage_direct_messages";
+    private static final String CAN_MANAGE_TAGS_FIELD = "can_manage_tags";
+    private static final String CAN_SEND_WELCOME_MESSAGES_FIELD = "can_send_welcome_messages";
 
     /**
      * The member's status in the chat, always “administrator”
@@ -76,15 +79,15 @@ public class ChatMemberAdministrator implements ChatMember {
     @JsonProperty(ISANONYMOUS_FIELD)
     private Boolean isAnonymous;
     /**
-     * True, if the administrator can access the chat event log, get boost list,
-     * see hidden supergroup and channel members, report spam messages and ignore slow mode.
-     *
-     * Implied by any other administrator privilege.
+     * True, if the administrator can access the chat event log, get boost list, see hidden supergroup 
+     * and channel members, report spam messages, ignore slow mode, and send messages to the chat 
+     * without paying Telegram Stars. Implied by any other administrator privilege.
      */
     @JsonProperty(CAN_MANAGE_CHAT_FIELD)
     private Boolean canManageChat;
     /**
-     * True, if the administrator can post messages in the channel; channels only
+     * True, if the administrator can post messages in the channel, approve suggested posts, 
+     * or access channel statistics; for channels only
      */
     @JsonProperty(CANPOSTMESSAGES_FIELD)
     private Boolean canPostMessages;
@@ -155,4 +158,25 @@ public class ChatMemberAdministrator implements ChatMember {
      */
     @JsonProperty(CAN_DELETE_STORIES_FIELD)
     private Boolean canDeleteStories;
+
+    /**
+     * Optional.
+     * True, if the administrator can manage direct messages of the channel and decline suggested posts; for channels only
+     */
+    @JsonProperty(CAN_MANAGE_DIRECT_MESSAGES_FIELD)
+    private Boolean canManageDirectMessages;
+    /**
+     * Optional.
+     * True, if the administrator can edit the tags of regular members; for groups and supergroups only.
+     * If omitted defaults to the value of can_pin_messages.
+     */
+    @JsonProperty(CAN_MANAGE_TAGS_FIELD)
+    private Boolean canManageTags;
+    /**
+     * Optional.
+     * True, if the administrator can manage chat welcome messages or directly send them
+     * in the case of bots
+     */
+    @JsonProperty(CAN_SEND_WELCOME_MESSAGES_FIELD)
+    private Boolean canSendWelcomeMessages;
 }

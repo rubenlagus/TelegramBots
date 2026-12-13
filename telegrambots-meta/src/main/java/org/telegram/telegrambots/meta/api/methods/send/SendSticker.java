@@ -2,6 +2,7 @@ package org.telegram.telegrambots.meta.api.methods.send;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
@@ -14,11 +15,13 @@ import lombok.experimental.Tolerate;
 import lombok.extern.jackson.Jacksonized;
 import org.telegram.telegrambots.meta.api.objects.InputFile;
 import org.telegram.telegrambots.meta.api.objects.ReplyParameters;
+import org.telegram.telegrambots.meta.api.objects.ephemeral.EphemeralMessageParameters;
 import org.telegram.telegrambots.meta.api.objects.message.Message;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.ReplyKeyboard;
+import org.telegram.telegrambots.meta.api.objects.suggestedpost.SuggestedPostParameters;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiRequestException;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiValidationException;
-import org.telegram.telegrambots.meta.util.Validations;
+import org.telegram.telegrambots.meta.util.SendMessageValidations;
 
 /**
  * @author Ruben Bermudez
@@ -36,7 +39,7 @@ import org.telegram.telegrambots.meta.util.Validations;
 @Jacksonized
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public class SendSticker extends SendMediaBotMethod<Message> {
+public class SendSticker extends SendMediaBotMethod<Message> implements CallbackReplyMethod {
     public static final String PATH = "sendsticker";
 
     public static final String STICKER_FIELD = "sticker";
@@ -46,13 +49,18 @@ public class SendSticker extends SendMediaBotMethod<Message> {
     /**
      * Unique identifier for the chat to send the message to (Or username for channels)
      */
-    @NonNull
     private String chatId;
     /**
      * Unique identifier for the target message thread (topic) of the forum;
      * for forum supergroups only
      */
     private Integer messageThreadId;
+    /**
+     * Optional.
+     * Identifier of the direct messages topic to which the message will be sent;
+     * required if the message is sent to a direct messages chat
+     */
+    private Integer directMessagesTopicId;
     /**
      * 	Sticker to send.
      * 	Pass a file_id as String to send a file that exists on the Telegram servers (recommended),
@@ -116,6 +124,25 @@ public class SendSticker extends SendMediaBotMethod<Message> {
      */
     private Boolean allowPaidBroadcast;
 
+    /**
+     * Optional
+     * A JSON-serialized object containing the parameters of the suggested post to send;
+     * for direct messages chats only
+     */
+    private SuggestedPostParameters suggestedPostParameters;
+    /**
+     * Optional.
+     * A JSON-serialized object containing the parameters of the ephemeral message to send
+     */
+    @JsonProperty(EPHEMERAL_MESSAGE_PARAMETERS_FIELD)
+    private EphemeralMessageParameters ephemeralMessageParameters;
+
+    @Tolerate
+    public SendSticker(String chatId, @NonNull InputFile sticker) {
+        this(sticker);
+        this.chatId = chatId;
+    }
+
     @Tolerate
     public void setChatId(@NonNull Long chatId) {
         this.chatId = chatId.toString();
@@ -136,15 +163,18 @@ public class SendSticker extends SendMediaBotMethod<Message> {
 
     @Override
     public void validate() throws TelegramApiValidationException {
-        Validations.requiredChatId(chatId, this);
+        SendMessageValidations.validateChatId(chatId, businessConnectionId, ephemeralMessageParameters, this);
 
         sticker.validate();
 
         if (replyMarkup != null) {
             replyMarkup.validate();
         }
-        if (replyParameters != null) {
+        if (replyParameters != null && !isCallbackOnly()) {
             replyParameters.validate();
+        }
+        if (ephemeralMessageParameters != null) {
+            ephemeralMessageParameters.validate();
         }
     }
 
@@ -164,11 +194,64 @@ public class SendSticker extends SendMediaBotMethod<Message> {
     }
 
 
+    /**
+     * @deprecated Use {@link #setEphemeralMessageParameters(EphemeralMessageParameters)} instead
+     */
+    @Deprecated
+    @Tolerate
+    public void setReceiverUserId(Long receiverUserId) {
+        orCreateEphemeralMessageParameters().setReceiverUserId(receiverUserId);
+    }
+
+    /**
+     * @deprecated Use {@link #setEphemeralMessageParameters(EphemeralMessageParameters)} instead
+     */
+    @Deprecated
+    @Tolerate
+    public void setCallbackQueryId(String callbackQueryId) {
+        orCreateEphemeralMessageParameters().setCallbackQueryId(callbackQueryId);
+    }
+
+    private EphemeralMessageParameters orCreateEphemeralMessageParameters() {
+        if (ephemeralMessageParameters == null) {
+            ephemeralMessageParameters = new EphemeralMessageParameters();
+        }
+        return ephemeralMessageParameters;
+    }
+
     public static abstract class SendStickerBuilder<C extends SendSticker, B extends SendStickerBuilder<C, B>> extends SendMediaBotMethodBuilder<Message, C, B> {
         @Tolerate
         public SendStickerBuilder<C, B> chatId(@NonNull Long chatId) {
             this.chatId = chatId.toString();
             return this;
         }
+
+        /**
+         * @deprecated Use {@link #ephemeralMessageParameters(EphemeralMessageParameters)} instead
+         */
+        @Deprecated
+        @Tolerate
+        public SendStickerBuilder<C, B> receiverUserId(Long receiverUserId) {
+            orCreateEphemeralMessageParameters().setReceiverUserId(receiverUserId);
+            return this;
+        }
+
+        /**
+         * @deprecated Use {@link #ephemeralMessageParameters(EphemeralMessageParameters)} instead
+         */
+        @Deprecated
+        @Tolerate
+        public SendStickerBuilder<C, B> callbackQueryId(String callbackQueryId) {
+            orCreateEphemeralMessageParameters().setCallbackQueryId(callbackQueryId);
+            return this;
+        }
+
+        private EphemeralMessageParameters orCreateEphemeralMessageParameters() {
+            if (this.ephemeralMessageParameters == null) {
+                this.ephemeralMessageParameters = new EphemeralMessageParameters();
+            }
+            return this.ephemeralMessageParameters;
+        }
+
     }
 }

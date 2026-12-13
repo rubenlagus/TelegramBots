@@ -12,6 +12,7 @@ import lombok.Setter;
 import lombok.ToString;
 import lombok.experimental.SuperBuilder;
 import lombok.extern.jackson.Jacksonized;
+import org.apache.commons.lang3.math.NumberUtils;
 import org.telegram.telegrambots.meta.api.objects.Audio;
 import org.telegram.telegrambots.meta.api.objects.ChatShared;
 import org.telegram.telegrambots.meta.api.objects.Contact;
@@ -20,10 +21,9 @@ import org.telegram.telegrambots.meta.api.objects.Document;
 import org.telegram.telegrambots.meta.api.objects.EntityType;
 import org.telegram.telegrambots.meta.api.objects.ExternalReplyInfo;
 import org.telegram.telegrambots.meta.api.objects.LinkPreviewOptions;
-import org.telegram.telegrambots.meta.api.objects.Location;
+import org.telegram.telegrambots.meta.api.objects.LivePhoto;
 import org.telegram.telegrambots.meta.api.objects.MessageAutoDeleteTimerChanged;
 import org.telegram.telegrambots.meta.api.objects.MessageEntity;
-import org.telegram.telegrambots.meta.api.objects.PhotoSize;
 import org.telegram.telegrambots.meta.api.objects.ProximityAlertTriggered;
 import org.telegram.telegrambots.meta.api.objects.TextQuote;
 import org.telegram.telegrambots.meta.api.objects.User;
@@ -36,7 +36,15 @@ import org.telegram.telegrambots.meta.api.objects.Voice;
 import org.telegram.telegrambots.meta.api.objects.WriteAccessAllowed;
 import org.telegram.telegrambots.meta.api.objects.boost.ChatBoostAdded;
 import org.telegram.telegrambots.meta.api.objects.chat.Chat;
+import org.telegram.telegrambots.meta.api.objects.community.CommunityChatAdded;
+import org.telegram.telegrambots.meta.api.objects.community.CommunityChatJoined;
+import org.telegram.telegrambots.meta.api.objects.community.CommunityChatRemoved;
+import org.telegram.telegrambots.meta.api.objects.chat.ChatOwnerChanged;
+import org.telegram.telegrambots.meta.api.objects.chat.ChatOwnerLeft;
 import org.telegram.telegrambots.meta.api.objects.chat.background.ChatBackground;
+import org.telegram.telegrambots.meta.api.objects.checklist.Checklist;
+import org.telegram.telegrambots.meta.api.objects.checklist.ChecklistTasksAdded;
+import org.telegram.telegrambots.meta.api.objects.checklist.ChecklistTasksDone;
 import org.telegram.telegrambots.meta.api.objects.forum.ForumTopicClosed;
 import org.telegram.telegrambots.meta.api.objects.forum.ForumTopicCreated;
 import org.telegram.telegrambots.meta.api.objects.forum.ForumTopicEdited;
@@ -45,20 +53,38 @@ import org.telegram.telegrambots.meta.api.objects.forum.GeneralForumTopicHidden;
 import org.telegram.telegrambots.meta.api.objects.forum.GeneralForumTopicUnhidden;
 import org.telegram.telegrambots.meta.api.objects.games.Animation;
 import org.telegram.telegrambots.meta.api.objects.games.Game;
+import org.telegram.telegrambots.meta.api.objects.gifts.GiftInfo;
+import org.telegram.telegrambots.meta.api.objects.gifts.UniqueGiftInfo;
 import org.telegram.telegrambots.meta.api.objects.giveaway.Giveaway;
 import org.telegram.telegrambots.meta.api.objects.giveaway.GiveawayCompleted;
 import org.telegram.telegrambots.meta.api.objects.giveaway.GiveawayCreated;
 import org.telegram.telegrambots.meta.api.objects.giveaway.GiveawayWinners;
+import org.telegram.telegrambots.meta.api.objects.location.Location;
+import org.telegram.telegrambots.meta.api.objects.managed.ManagedBotCreated;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichMessage;
 import org.telegram.telegrambots.meta.api.objects.messageorigin.MessageOrigin;
 import org.telegram.telegrambots.meta.api.objects.passport.PassportData;
+import org.telegram.telegrambots.meta.api.objects.payments.DirectMessagePriceChanged;
 import org.telegram.telegrambots.meta.api.objects.payments.Invoice;
 import org.telegram.telegrambots.meta.api.objects.payments.RefundedPayment;
 import org.telegram.telegrambots.meta.api.objects.payments.SuccessfulPayment;
 import org.telegram.telegrambots.meta.api.objects.payments.paidmedia.PaidMediaInfo;
+import org.telegram.telegrambots.meta.api.objects.photo.PhotoSize;
+import org.telegram.telegrambots.meta.api.objects.paidmedia.PaidMessagesWaived;
 import org.telegram.telegrambots.meta.api.objects.polls.Poll;
+import org.telegram.telegrambots.meta.api.objects.polls.PollOptionAdded;
+import org.telegram.telegrambots.meta.api.objects.polls.PollOptionDeleted;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
 import org.telegram.telegrambots.meta.api.objects.stickers.Sticker;
 import org.telegram.telegrambots.meta.api.objects.stories.Story;
+import org.telegram.telegrambots.meta.api.objects.ton.TonWalletTransfer;
+import org.telegram.telegrambots.meta.api.objects.widget.Widget;
+import org.telegram.telegrambots.meta.api.objects.suggestedpost.SuggestedPostApprovalFailed;
+import org.telegram.telegrambots.meta.api.objects.suggestedpost.SuggestedPostApproved;
+import org.telegram.telegrambots.meta.api.objects.suggestedpost.SuggestedPostDeclined;
+import org.telegram.telegrambots.meta.api.objects.suggestedpost.SuggestedPostInfo;
+import org.telegram.telegrambots.meta.api.objects.suggestedpost.SuggestedPostPaid;
+import org.telegram.telegrambots.meta.api.objects.suggestedpost.SuggestedPostRefunded;
 import org.telegram.telegrambots.meta.api.objects.videochat.VideoChatEnded;
 import org.telegram.telegrambots.meta.api.objects.videochat.VideoChatParticipantsInvited;
 import org.telegram.telegrambots.meta.api.objects.videochat.VideoChatScheduled;
@@ -70,6 +96,7 @@ import java.util.List;
 
 /**
  * This object represents a message.
+ *
  * @author Ruben Bermudez
  * @version 1.0
  */
@@ -84,6 +111,8 @@ import java.util.List;
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class Message implements MaybeInaccessibleMessage {
+    private static final long serialVersionUID = -6668707729671845680L;
+
     private static final String MESSAGE_ID_FIELD = "message_id";
     private static final String MESSAGE_THREAD_ID_FIELD = "message_thread_id";
     private static final String FROM_FIELD = "from";
@@ -170,15 +199,51 @@ public class Message implements MaybeInaccessibleMessage {
     private static final String SENDER_BOOST_COUNT_FIELD = "sender_boost_count";
     private static final String BUSINESS_CONNECTION_ID_FIELD = "business_connection_id";
     private static final String SENDER_BUSINESS_BOT_FIELD = "sender_business_bot";
+    private static final String SENDER_TAG_FIELD = "sender_tag";
+    private static final String GUEST_BOT_CALLER_USER_FIELD = "guest_bot_caller_user";
+    private static final String GUEST_BOT_CALLER_CHAT_FIELD = "guest_bot_caller_chat";
+    private static final String GUEST_QUERY_ID_FIELD = "guest_query_id";
+    private static final String LIVE_PHOTO_FIELD = "live_photo";
     private static final String IS_FROM_OFFLINE_FIELD = "is_from_offline";
     private static final String CHAT_BACKGROUND_SET_FIELD = "chat_background_set";
     private static final String EFFECT_ID_FIELD = "effect_id";
     private static final String SHOW_CAPTION_ABOVE_MEDIA_FIELD = "show_caption_above_media";
     private static final String PAID_MEDIA_FIELD = "paid_media";
     private static final String REFUNDED_PAYMENT_FIELD = "refunded_payment";
+    private static final String GIFT_FIELD = "gift";
+    private static final String UNIQUE_GIFT_FIELD = "unique_gift";
+    private static final String GIFT_UPGRADE_SENT_FIELD = "gift_upgrade_sent";
+    private static final String PAID_MESSAGE_PRICE_CHANGED_FIELD = "paid_message_price_changed";
+    private static final String PAID_STAR_COUNT_FIELD = "paid_star_count";
+    private static final String DIRECT_MESSAGE_PRICE_CHANGED_FIELD = "direct_message_price_changed";
+    private static final String CHECKLIST_FIELD = "checklist";
+    private static final String CHECKLIST_TASKS_DONE_FIELD = "checklist_tasks_done";
+    private static final String CHECKLIST_TASKS_ADDED_FIELD = "checklist_tasks_added";
+    private static final String REPLY_TO_CHECKLIST_TASK_ID_FIELD = "reply_to_checklist_task_id";
+    private static final String IS_PAID_POST_FIELD = "is_paid_post";
+    private static final String DIRECT_MESSAGES_TOPIC_FIELD = "direct_messages_topic";
+    private static final String SUGGESTED_POST_INFO_FIELD = "suggested_post_info";
+    private static final String SUGGESTED_POST_APPROVED_FIELD = "suggested_post_approved";
+    private static final String SUGGESTED_POST_APPROVAL_FAILED_FIELD = "suggested_post_approval_failed";
+    private static final String SUGGESTED_POST_DECLINED_FIELD = "suggested_post_declined";
+    private static final String SUGGESTED_POST_PAID_FIELD = "suggested_post_paid";
+    private static final String SUGGESTED_POST_REFUNDED_FIELD = "suggested_post_refunded";
+    private static final String CHAT_OWNER_LEFT_FIELD = "chat_owner_left";
+    private static final String CHAT_OWNER_CHANGED_FIELD = "chat_owner_changed";
+    private static final String REPLY_TO_POLL_OPTION_ID_FIELD = "reply_to_poll_option_id";
+    private static final String MANAGED_BOT_CREATED_FIELD = "managed_bot_created";
+    private static final String POLL_OPTION_ADDED_FIELD = "poll_option_added";
+    private static final String POLL_OPTION_DELETED_FIELD = "poll_option_deleted";
+    private static final String RICH_MESSAGE_FIELD = "rich_message";
+    private static final String RECEIVER_USER_FIELD = "receiver_user";
+    private static final String EPHEMERAL_MESSAGE_ID_FIELD = "ephemeral_message_id";
+    private static final String COMMUNITY_CHAT_ADDED_FIELD = "community_chat_added";
+    private static final String COMMUNITY_CHAT_REMOVED_FIELD = "community_chat_removed";
+    private static final String COMMUNITY_CHAT_JOINED_FIELD = "community_chat_joined";
 
     /**
-     * Unique message identifier inside this chat. In specific instances (e.g., message containing a video sent to a big chat),
+     * Unique message identifier inside this chat. In specific instances (e.g., message containing a video sent to a
+     * big chat),
      * the server might automatically schedule a message instead of sending it immediately.
      * In such cases, this field will be 0 and the relevant message will be unusable until it is actually sent
      */
@@ -186,15 +251,16 @@ public class Message implements MaybeInaccessibleMessage {
     private Integer messageId;
     /**
      * Optional.
-     * Unique identifier of a message thread or a forum topic to which the message belongs;
-     * for supergroups only
+     * Unique identifier of a message thread or forum topic to which the message belongs;
+     * for supergroups and private chats only
      */
     @JsonProperty(MESSAGE_THREAD_ID_FIELD)
     private Integer messageThreadId;
     /**
      * Optional.
      * Sender of the message; may be empty for messages sent to channels.
-     * For backward compatibility, if the message was sent on behalf of a chat, the field contains a fake sender user in non-channel chats
+     * For backward compatibility, if the message was sent on behalf of a chat, the field contains a fake sender user
+     * in non-channel chats
      */
     @JsonProperty(FROM_FIELD)
     private User from;
@@ -213,7 +279,7 @@ public class Message implements MaybeInaccessibleMessage {
      * For forwarded messages, sender of the original message
      */
     @JsonProperty(FORWARD_FROM_FIELD)
-    private User forwardFrom;  
+    private User forwardFrom;
     /**
      * Optional.
      * For messages forwarded from channels or from anonymous administrators, information about the original sender chat
@@ -231,7 +297,7 @@ public class Message implements MaybeInaccessibleMessage {
      * For text messages, the actual UTF-8 text of the message
      */
     @JsonProperty(TEXT_FIELD)
-    private String text;  
+    private String text;
     /**
      * Optional.
      * For text messages, special entities like usernames, URLs,
@@ -303,13 +369,15 @@ public class Message implements MaybeInaccessibleMessage {
     private Animation animation;
     /**
      * Optional.
-     * Specified message was pinned. Note that the Message object in this field will not contain further reply_to_message fields even if it is itself a reply.
+     * Specified message was pinned. Note that the Message object in this field will not contain further
+     * reply_to_message fields even if it is itself a reply.
      */
     @JsonProperty(PINNED_MESSAGE_FIELD)
     private MaybeInaccessibleMessage pinnedMessage;
     /**
      * Optional.
-     * New members were added to the group or supergroup, information about them (the bot itself may be one of these members)
+     * New members were added to the group or supergroup, information about them (the bot itself may be one of these
+     * members)
      */
     @JsonProperty(NEW_CHAT_MEMBERS_FIELD)
     private List<User> newChatMembers;
@@ -318,13 +386,13 @@ public class Message implements MaybeInaccessibleMessage {
      * A member was removed from the group, information about them (this member may be bot itself)
      */
     @JsonProperty(LEFT_CHAT_MEMBER_FIELD)
-    private User leftChatMember;  
+    private User leftChatMember;
     /**
      * Optional.
      * A chat title was changed to this value
      */
     @JsonProperty(NEW_CHAT_TITLE_FIELD)
-    private String newChatTitle;  
+    private String newChatTitle;
     /**
      * Optional.
      * A chat photo was change to this value
@@ -336,7 +404,7 @@ public class Message implements MaybeInaccessibleMessage {
      * Informs that the chat photo was deleted
      */
     @JsonProperty(DELETE_CHAT_PHOTO_FIELD)
-    private Boolean deleteChatPhoto;  
+    private Boolean deleteChatPhoto;
     /**
      * Optional.
      * Informs that the group has been created
@@ -346,7 +414,8 @@ public class Message implements MaybeInaccessibleMessage {
     /**
      * Optional.
      * For replies in the same chat and message thread, the original message.
-     * Note that the Message object in this field will not contain further reply_to_message fields even if it itself is a reply.
+     * Note that the Message object in this field will not contain further reply_to_message fields even if it itself
+     * is a reply.
      */
     @JsonProperty(REPLY_TO_MESSAGE_FIELD)
     private Message replyToMessage;
@@ -358,10 +427,10 @@ public class Message implements MaybeInaccessibleMessage {
     private Voice voice;
     /**
      * Optional.
-     * Caption for the document, photo or video, 0-200 characters
+     * Caption for the animation, audio, document, live photo, paid media, photo, video, voice, or widget
      */
     @JsonProperty(CAPTION_FIELD)
-    private String caption;  
+    private String caption;
     /**
      * Optional. Service message: the supergroup has been created.
      * This field can‘t be received in a message coming through updates,
@@ -388,7 +457,7 @@ public class Message implements MaybeInaccessibleMessage {
      * float type are safe for storing this identifier.
      */
     @JsonProperty(MIGRATE_TO_CHAT_FIELD)
-    private Long migrateToChatId;  
+    private Long migrateToChatId;
     /**
      * Optional. The supergroup has been migrated from a group with the specified identifier.
      * This number may be greater than 32 bits and some programming languages
@@ -409,7 +478,7 @@ public class Message implements MaybeInaccessibleMessage {
      * Message is a game, information about the game
      */
     @JsonProperty(GAME_FIELD)
-    private Game game;  
+    private Game game;
     /**
      * Optional.
      * For forwarded channel posts, identifier of the original message in the channel
@@ -421,7 +490,7 @@ public class Message implements MaybeInaccessibleMessage {
      * Message is an invoice for a payment, information about the invoice.
      */
     @JsonProperty(INVOICE_FIELD)
-    private Invoice invoice;  
+    private Invoice invoice;
     /**
      * Optional.
      * Message is a service message about a successful payment, information about the payment.
@@ -451,22 +520,23 @@ public class Message implements MaybeInaccessibleMessage {
      * The unique identifier of a media message group this message belongs to
      */
     @JsonProperty(MEDIA_GROUP_ID_FIELD)
-    private String mediaGroupId;  
+    private String mediaGroupId;
     /**
      * Optional.
      * The domain name of the website on which the user has logged in
      */
     @JsonProperty(CONNECTED_WEBSITE_FIELD)
-    private String connectedWebsite;  
+    private String connectedWebsite;
     /**
      * Optional.
      * Telegram Passport data
      */
     @JsonProperty(PASSPORT_DATA_FIELD)
-    private PassportData passportData; 
+    private PassportData passportData;
     /**
      * Optional.
-     * Sender's name for messages forwarded from users who disallow adding a link to their account in forwarded messages.
+     * Sender's name for messages forwarded from users who disallow adding a link to their account in forwarded
+     * messages.
      */
     @JsonProperty(FORWARD_SENDER_NAME_FIELD)
     private String forwardSenderName;
@@ -475,7 +545,7 @@ public class Message implements MaybeInaccessibleMessage {
      * Message is a native poll, information about the poll
      */
     @JsonProperty(POLL_FIELD)
-    private Poll poll;  
+    private Poll poll;
     /**
      * Inline keyboard attached to the message.
      *
@@ -535,7 +605,7 @@ public class Message implements MaybeInaccessibleMessage {
      * Service message: data sent by a web app
      */
     @JsonProperty(WEB_APP_DATA_FIELD)
-    private WebAppData webAppData;  
+    private WebAppData webAppData;
     /**
      * Optional.
      * Service message: video chat started
@@ -547,7 +617,7 @@ public class Message implements MaybeInaccessibleMessage {
      * Service message: video chat ended
      */
     @JsonProperty(VIDEO_CHAT_ENDED_FIELD)
-    private VideoChatEnded videoChatEnded;  
+    private VideoChatEnded videoChatEnded;
     /**
      * Optional.
      * Service message: new participants invited to a video chat
@@ -562,7 +632,7 @@ public class Message implements MaybeInaccessibleMessage {
     private VideoChatScheduled videoChatScheduled;
     /**
      * Optional.
-     * True, if the message is sent to a forum topic
+     * True, if the message is sent to a topic in a forum supergroup or a private chat with the bot
      */
     @JsonProperty(IS_TOPIC_MESSAGE_FIELD)
     private Boolean isTopicMessage;
@@ -603,9 +673,11 @@ public class Message implements MaybeInaccessibleMessage {
     @JsonProperty(GENERAL_FORUM_TOPIC_UNHIDDEN_FIELD)
     private GeneralForumTopicUnhidden generalForumTopicUnhidden;
     /**
-     * 	Optional.
-     * 	Service message: the user allowed the bot to write messages after adding it to the attachment or side menu,
-     * 	launching a Web App from a link, or accepting an explicit request from a Web App sent by the method requestWriteAccess
+     * Optional.
+     * Service message: the user allowed the bot to write messages after adding it to the attachment or side menu,
+     * launching a Web App from a link, or accepting an explicit request from a Web App sent by the method
+     * requestWriteAccess, or was invited to the private chat with the bot by its owner. The inviter is present
+     * when the user was invited by the owner.
      */
     @JsonProperty(WRITE_ACCESS_ALLOWED_FIELD)
     private WriteAccessAllowed writeAccessAllowed;
@@ -647,7 +719,8 @@ public class Message implements MaybeInaccessibleMessage {
     private MessageOrigin forwardOrigin;
     /**
      * Optional.
-     * Options used for link preview generation for the message, if it is a text message and link preview options were changed
+     * Options used for link preview generation for the message, if it is a text message and link preview options
+     * were changed
      */
     @JsonProperty(LINK_PREVIEW_OPTIONS_FIELD)
     private LinkPreviewOptions linkPreviewOptions;
@@ -722,6 +795,33 @@ public class Message implements MaybeInaccessibleMessage {
     private User senderBusinessBot;
     /**
      * Optional.
+     * Tag or custom title of the sender of the message; for supergroups only
+     */
+    @JsonProperty(SENDER_TAG_FIELD)
+    private String senderTag;
+    /**
+     * Optional. For a message sent by a guest bot, this is the user whose original message triggered the bot's response.
+     */
+    @JsonProperty(GUEST_BOT_CALLER_USER_FIELD)
+    private User guestBotCallerUser;
+    /**
+     * Optional. For a message sent by a guest bot, this is the chat whose original message triggered the bot's response.
+     */
+    @JsonProperty(GUEST_BOT_CALLER_CHAT_FIELD)
+    private Chat guestBotCallerChat;
+    /**
+     * Optional. The unique identifier for the guest query. Use this identifier with the method answerGuestQuery to send a response message.
+     */
+    @JsonProperty(GUEST_QUERY_ID_FIELD)
+    private String guestQueryId;
+    /**
+     * Optional. Message is a live photo, information about the live photo.
+     * For backward compatibility, when this field is set, the photo field will also be set
+     */
+    @JsonProperty(LIVE_PHOTO_FIELD)
+    private LivePhoto livePhoto;
+    /**
+     * Optional.
      * True, if the message was sent by an implicit action, for example, as an away or a greeting business message,
      * or as a scheduled message
      */
@@ -741,22 +841,373 @@ public class Message implements MaybeInaccessibleMessage {
     private String effectId;
     /**
      * Optional.
-     * True, if the caption must be shown above the message media
+     * True, if the caption must be shown above the message media or widget
      */
     @JsonProperty(SHOW_CAPTION_ABOVE_MEDIA_FIELD)
     private Boolean showCaptionAboveMedia;
     /**
-     * 	Optional.
-     * 	Message contains paid media; information about the paid media
+     * Optional.
+     * Message contains paid media; information about the paid media
      */
     @JsonProperty(PAID_MEDIA_FIELD)
     private PaidMediaInfo paidMedia;
     /**
-     * 	Optional.
-     * 	Message is a service message about a refunded payment, information about the payment.
+     * Optional.
+     * Message is a service message about a refunded payment, information about the payment.
      */
     @JsonProperty(REFUNDED_PAYMENT_FIELD)
     private RefundedPayment refundedPayment;
+    /**
+     * Optional.
+     * Service message: a regular gift was sent or received
+     */
+    @JsonProperty(GIFT_FIELD)
+    private GiftInfo gift;
+    /**
+     * Optional.
+     * Service message: a unique gift was sent or received
+     */
+    @JsonProperty(UNIQUE_GIFT_FIELD)
+    private UniqueGiftInfo uniqueGift;
+    /**
+     * 	Optional.
+     * 	Service message: upgrade of a gift was purchased after the gift was sent
+     */
+    @JsonProperty(GIFT_UPGRADE_SENT_FIELD)
+    private GiftInfo giftUpgradeSent;
+    /**
+     * 	Optional.
+     * 	Service message: the price for paid messages has changed in the chat
+     */
+    @JsonProperty(PAID_MESSAGE_PRICE_CHANGED_FIELD)
+    private PaidMessagePriceChanged paidMessagePriceChanged;
+    /**
+     * Optional.
+     * The number of Telegram Stars that were paid by the sender of the message to send it
+     */
+    @JsonProperty(PAID_STAR_COUNT_FIELD)
+    private Integer paidStarCount;
+    /**
+     * Optional.
+     * Service message: the price for paid messages in the corresponding direct messages chat of a channel has changed
+     */
+    @JsonProperty(DIRECT_MESSAGE_PRICE_CHANGED_FIELD)
+    private DirectMessagePriceChanged directMessagePriceChanged;
+    /**
+     * Optional.
+     * Message is a checklist
+     */
+    @JsonProperty(CHECKLIST_FIELD)
+    private Checklist checklist;
+    /**
+     * Optional.
+     * Service message: some tasks in a checklist were marked as done or not done
+     */
+    @JsonProperty(CHECKLIST_TASKS_DONE_FIELD)
+    private ChecklistTasksDone checklistTasksDone;
+    /**
+     * Optional.
+     * Service message: tasks were added to a checklist
+     */
+    @JsonProperty(CHECKLIST_TASKS_ADDED_FIELD)
+    private ChecklistTasksAdded checklistTasksAdded;
+    /**
+     * Optional.
+     * Identifier of the specific checklist task that is being replied to
+     */
+    @JsonProperty(REPLY_TO_CHECKLIST_TASK_ID_FIELD)
+    private Integer replyToChecklistTaskId;
+    /**
+     * Optional.
+     * True, if the message is a paid post. Note that such posts must not be deleted for 24 hours
+     * to receive the payment and can't be edited.
+     */
+    @JsonProperty(IS_PAID_POST_FIELD)
+    private Boolean isPaidPost;
+    /**
+     * Optional.
+     * Information about the direct messages chat topic that contains the message
+     */
+    @JsonProperty(DIRECT_MESSAGES_TOPIC_FIELD)
+    private DirectMessagesTopic directMessagesTopic;
+    /**
+     * Optional.
+     * Information about suggested post parameters if the message is a suggested post in a channel direct messages chat.
+     * If the message is an approved or declined suggested post, then it can't be edited.
+     */
+    @JsonProperty(SUGGESTED_POST_INFO_FIELD)
+    private SuggestedPostInfo suggestedPostInfo;
+    /**
+     * Optional.
+     * Service message: a suggested post was approved
+     */
+    @JsonProperty(SUGGESTED_POST_APPROVED_FIELD)
+    private SuggestedPostApproved suggestedPostApproved;
+    /**
+     * Optional.
+     * Service message: approval of a suggested post has failed
+     */
+    @JsonProperty(SUGGESTED_POST_APPROVAL_FAILED_FIELD)
+    private SuggestedPostApprovalFailed suggestedPostApprovalFailed;
+    /**
+     * Optional.
+     * Service message: a suggested post was declined
+     */
+    @JsonProperty(SUGGESTED_POST_DECLINED_FIELD)
+    private SuggestedPostDeclined suggestedPostDeclined;
+    /**
+     * Optional.
+     * Service message: payment for a suggested post was received
+     */
+    @JsonProperty(SUGGESTED_POST_PAID_FIELD)
+    private SuggestedPostPaid suggestedPostPaid;
+    /**
+     * Optional.
+     * Service message: payment for a suggested post was refunded
+     */
+    @JsonProperty(SUGGESTED_POST_REFUNDED_FIELD)
+    private SuggestedPostRefunded suggestedPostRefunded;
+    /**
+     * Optional.
+     * Service message: chat owner has left
+     */
+    @JsonProperty(CHAT_OWNER_LEFT_FIELD)
+    private ChatOwnerLeft chatOwnerLeft;
+    /**
+     * Optional.
+     * Service message: chat owner has changed
+     */
+    @JsonProperty(CHAT_OWNER_CHANGED_FIELD)
+    private ChatOwnerChanged chatOwnerChanged;
+    /**
+     * Optional.
+     * Persistent identifier of the specific poll option that is being replied to
+     */
+    @JsonProperty(REPLY_TO_POLL_OPTION_ID_FIELD)
+    private String replyToPollOptionId;
+    /**
+     * Optional.
+     * Service message: user created a bot that will be managed by the current bot
+     */
+    @JsonProperty(MANAGED_BOT_CREATED_FIELD)
+    private ManagedBotCreated managedBotCreated;
+    /**
+     * Optional.
+     * Service message: answer option was added to a poll
+     */
+    @JsonProperty(POLL_OPTION_ADDED_FIELD)
+    private PollOptionAdded pollOptionAdded;
+    /**
+     * Optional.
+     * Service message: answer option was deleted from a poll
+     */
+    @JsonProperty(POLL_OPTION_DELETED_FIELD)
+    private PollOptionDeleted pollOptionDeleted;
+    /**
+     * Optional.
+     * Message is a rich formatted message
+     */
+    @JsonProperty(RICH_MESSAGE_FIELD)
+    private RichMessage richMessage;
+    /**
+     * Optional.
+     * For ephemeral messages, the user who received the message
+     */
+    @JsonProperty(RECEIVER_USER_FIELD)
+    private User receiverUser;
+    /**
+     * Optional.
+     * For ephemeral messages, identifier of the ephemeral message inside this chat.
+     * The identifier may be reused for another ephemeral message after the message is deleted or expires.
+     */
+    @JsonProperty(EPHEMERAL_MESSAGE_ID_FIELD)
+    private Integer ephemeralMessageId;
+    /**
+     * Optional.
+     * Service message: chat added to a Community
+     */
+    @JsonProperty(COMMUNITY_CHAT_ADDED_FIELD)
+    private CommunityChatAdded communityChatAdded;
+    /**
+     * Optional.
+     * Service message: chat removed from a Community
+     */
+    @JsonProperty(COMMUNITY_CHAT_REMOVED_FIELD)
+    private CommunityChatRemoved communityChatRemoved;
+    /**
+     * Optional.
+     * Service message: chat was joined by a user from a Community
+     */
+    @JsonProperty(COMMUNITY_CHAT_JOINED_FIELD)
+    private CommunityChatJoined communityChatJoined;
+
+    /** Optional. Service message about a transfer with a TON wallet. */
+    @JsonProperty("ton_wallet_transfer")
+    private TonWalletTransfer tonWalletTransfer;
+
+    /** Optional. Service message: the sender used a link allowing messages without paying Stars. */
+    @JsonProperty("paid_messages_waived")
+    private PaidMessagesWaived paidMessagesWaived;
+
+    /** Optional. Information about the HTML widget in the message. */
+    @JsonProperty("widget")
+    private Widget widget;
+
+    /** Preserves the 10.3 all-arguments constructor signature. */
+    public Message(
+            Integer messageId,
+            Integer messageThreadId,
+            User from,
+            Integer date,
+            Chat chat,
+            User forwardFrom,
+            Chat forwardFromChat,
+            Integer forwardDate,
+            String text,
+            List<MessageEntity> entities,
+            List<MessageEntity> captionEntities,
+            Audio audio,
+            Document document,
+            List<PhotoSize> photo,
+            Sticker sticker,
+            Video video,
+            Contact contact,
+            Location location,
+            Venue venue,
+            Animation animation,
+            MaybeInaccessibleMessage pinnedMessage,
+            List<User> newChatMembers,
+            User leftChatMember,
+            String newChatTitle,
+            List<PhotoSize> newChatPhoto,
+            Boolean deleteChatPhoto,
+            Boolean groupchatCreated,
+            Message replyToMessage,
+            Voice voice,
+            String caption,
+            Boolean superGroupCreated,
+            Boolean channelChatCreated,
+            Long migrateToChatId,
+            Long migrateFromChatId,
+            Integer editDate,
+            Game game,
+            Integer forwardFromMessageId,
+            Invoice invoice,
+            SuccessfulPayment successfulPayment,
+            VideoNote videoNote,
+            String authorSignature,
+            String forwardSignature,
+            String mediaGroupId,
+            String connectedWebsite,
+            PassportData passportData,
+            String forwardSenderName,
+            Poll poll,
+            InlineKeyboardMarkup replyMarkup,
+            Dice dice,
+            User viaBot,
+            Chat senderChat,
+            ProximityAlertTriggered proximityAlertTriggered,
+            MessageAutoDeleteTimerChanged messageAutoDeleteTimerChanged,
+            Boolean isAutomaticForward,
+            Boolean hasProtectedContent,
+            WebAppData webAppData,
+            VideoChatStarted videoChatStarted,
+            VideoChatEnded videoChatEnded,
+            VideoChatParticipantsInvited videoChatParticipantsInvited,
+            VideoChatScheduled videoChatScheduled,
+            Boolean isTopicMessage,
+            ForumTopicCreated forumTopicCreated,
+            ForumTopicClosed forumTopicClosed,
+            ForumTopicReopened forumTopicReopened,
+            ForumTopicEdited forumTopicEdited,
+            GeneralForumTopicHidden generalForumTopicHidden,
+            GeneralForumTopicUnhidden generalForumTopicUnhidden,
+            WriteAccessAllowed writeAccessAllowed,
+            Boolean hasMediaSpoiler,
+            UserShared userShared,
+            ChatShared chatShared,
+            Story story,
+            ExternalReplyInfo externalReplyInfo,
+            MessageOrigin forwardOrigin,
+            LinkPreviewOptions linkPreviewOptions,
+            TextQuote quote,
+            UsersShared usersShared,
+            GiveawayCreated giveawayCreated,
+            Giveaway giveaway,
+            GiveawayWinners giveawayWinners,
+            GiveawayCompleted giveawayCompleted,
+            Story replyToStory,
+            ChatBoostAdded boostAdded,
+            Integer senderBoostCount,
+            String businessConnectionId,
+            User senderBusinessBot,
+            String senderTag,
+            User guestBotCallerUser,
+            Chat guestBotCallerChat,
+            String guestQueryId,
+            LivePhoto livePhoto,
+            Boolean isFromOffline,
+            ChatBackground chatBackgroundSet,
+            String effectId,
+            Boolean showCaptionAboveMedia,
+            PaidMediaInfo paidMedia,
+            RefundedPayment refundedPayment,
+            GiftInfo gift,
+            UniqueGiftInfo uniqueGift,
+            GiftInfo giftUpgradeSent,
+            PaidMessagePriceChanged paidMessagePriceChanged,
+            Integer paidStarCount,
+            DirectMessagePriceChanged directMessagePriceChanged,
+            Checklist checklist,
+            ChecklistTasksDone checklistTasksDone,
+            ChecklistTasksAdded checklistTasksAdded,
+            Integer replyToChecklistTaskId,
+            Boolean isPaidPost,
+            DirectMessagesTopic directMessagesTopic,
+            SuggestedPostInfo suggestedPostInfo,
+            SuggestedPostApproved suggestedPostApproved,
+            SuggestedPostApprovalFailed suggestedPostApprovalFailed,
+            SuggestedPostDeclined suggestedPostDeclined,
+            SuggestedPostPaid suggestedPostPaid,
+            SuggestedPostRefunded suggestedPostRefunded,
+            ChatOwnerLeft chatOwnerLeft,
+            ChatOwnerChanged chatOwnerChanged,
+            String replyToPollOptionId,
+            ManagedBotCreated managedBotCreated,
+            PollOptionAdded pollOptionAdded,
+            PollOptionDeleted pollOptionDeleted,
+            RichMessage richMessage,
+            User receiverUser,
+            Integer ephemeralMessageId,
+            CommunityChatAdded communityChatAdded,
+            CommunityChatRemoved communityChatRemoved,
+            CommunityChatJoined communityChatJoined) {
+        this(messageId, messageThreadId, from, date, chat, forwardFrom, forwardFromChat, forwardDate, text, entities,
+                captionEntities, audio, document, photo, sticker, video, contact, location, venue, animation, pinnedMessage,
+                newChatMembers, leftChatMember, newChatTitle, newChatPhoto, deleteChatPhoto, groupchatCreated, replyToMessage,
+                voice, caption, superGroupCreated, channelChatCreated, migrateToChatId, migrateFromChatId, editDate, game,
+                forwardFromMessageId, invoice, successfulPayment, videoNote, authorSignature, forwardSignature, mediaGroupId,
+                connectedWebsite, passportData, forwardSenderName, poll, replyMarkup, dice, viaBot, senderChat,
+                proximityAlertTriggered, messageAutoDeleteTimerChanged, isAutomaticForward, hasProtectedContent, webAppData,
+                videoChatStarted, videoChatEnded, videoChatParticipantsInvited, videoChatScheduled, isTopicMessage,
+                forumTopicCreated, forumTopicClosed, forumTopicReopened, forumTopicEdited, generalForumTopicHidden,
+                generalForumTopicUnhidden, writeAccessAllowed, hasMediaSpoiler, userShared, chatShared, story, externalReplyInfo,
+                forwardOrigin, linkPreviewOptions, quote, usersShared, giveawayCreated, giveaway, giveawayWinners,
+                giveawayCompleted, replyToStory, boostAdded, senderBoostCount, businessConnectionId, senderBusinessBot,
+                senderTag, guestBotCallerUser, guestBotCallerChat, guestQueryId, livePhoto, isFromOffline, chatBackgroundSet,
+                effectId, showCaptionAboveMedia, paidMedia, refundedPayment, gift, uniqueGift, giftUpgradeSent,
+                paidMessagePriceChanged, paidStarCount, directMessagePriceChanged, checklist, checklistTasksDone,
+                checklistTasksAdded, replyToChecklistTaskId, isPaidPost, directMessagesTopic, suggestedPostInfo,
+                suggestedPostApproved, suggestedPostApprovalFailed, suggestedPostDeclined, suggestedPostPaid,
+                suggestedPostRefunded, chatOwnerLeft, chatOwnerChanged, replyToPollOptionId, managedBotCreated,
+                pollOptionAdded, pollOptionDeleted, richMessage, receiverUser, ephemeralMessageId, communityChatAdded,
+                communityChatRemoved, communityChatJoined, null, null, null);
+    }
+
+    @JsonIgnore
+    public boolean hasWidget() {
+        return widget != null;
+    }
 
     public List<MessageEntity> getEntities() {
         if (entities != null) {
@@ -823,15 +1274,24 @@ public class Message implements MaybeInaccessibleMessage {
 
     @JsonIgnore
     public boolean isCommand() {
-        if (hasText() && entities != null) {
-            for (MessageEntity entity : entities) {
-                if (entity != null && entity.getOffset() == 0 &&
-                        EntityType.BOTCOMMAND.equals(entity.getType())) {
-                    return true;
+        return getCommand() != null;
+    }
+
+    @JsonIgnore
+    public String getCommand() {
+        if (hasText() && hasEntities()) {
+            for (var entity : getEntities()) {
+                if (entity != null && NumberUtils.INTEGER_ZERO.equals(entity.getOffset())) {
+                    if (EntityType.BOTCOMMAND.equals(entity.getType())) {
+                        return entity.getText();
+                    }
+
+                    break;
                 }
             }
         }
-        return false;
+
+        return null;
     }
 
     @JsonIgnore
@@ -845,12 +1305,12 @@ public class Message implements MaybeInaccessibleMessage {
     }
 
     @JsonIgnore
-    public boolean hasAudio(){
+    public boolean hasAudio() {
         return this.audio != null;
     }
 
     @JsonIgnore
-    public boolean hasVoice(){
+    public boolean hasVoice() {
         return this.voice != null;
     }
 
@@ -1013,4 +1473,135 @@ public class Message implements MaybeInaccessibleMessage {
     public boolean hasCaption() {
         return caption != null;
     }
+
+    @JsonIgnore
+    public boolean hasGift() {
+        return gift != null;
+    }
+
+    @JsonIgnore
+    public boolean hasUniqueGift() {
+        return uniqueGift != null;
+    }
+
+    @JsonIgnore
+    public boolean hasPaidMessagePriceChanged() {
+        return paidMessagePriceChanged != null;
+    }
+
+    @JsonIgnore
+    public boolean hasPaidStarCount() {
+        return paidStarCount != null;
+    }
+
+    @JsonIgnore
+    public boolean hasDirectMessagePriceChanged() {
+        return directMessagePriceChanged != null;
+    }
+
+    @JsonIgnore
+    public boolean hasChecklist() {
+        return checklist != null;
+    }
+
+    @JsonIgnore
+    public boolean hasChecklistTasksDone() {
+        return checklistTasksDone != null;
+    }
+
+    @JsonIgnore
+    public boolean hasChecklistTasksAdded() {
+        return checklistTasksAdded != null;
+    }
+
+    @JsonIgnore
+    public boolean hasReplyToChecklistTaskId() {
+        return replyToChecklistTaskId != null;
+    }
+
+    @JsonIgnore
+    public boolean isPaidPost() {
+        return isPaidPost != null && isPaidPost;
+    }
+
+    @JsonIgnore
+    public boolean hasDirectMessagesTopic() {
+        return directMessagesTopic != null;
+    }
+
+    @JsonIgnore
+    public boolean hasSuggestedPostInfo() {
+        return suggestedPostInfo != null;
+    }
+
+    @JsonIgnore
+    public boolean hasSuggestedPostApproved() {
+        return suggestedPostApproved != null;
+    }
+
+    @JsonIgnore
+    public boolean hasSuggestedPostApprovalFailed() {
+        return suggestedPostApprovalFailed != null;
+    }
+
+    @JsonIgnore
+    public boolean hasSuggestedPostDeclined() {
+        return suggestedPostDeclined != null;
+    }
+
+    @JsonIgnore
+    public boolean hasSuggestedPostPaid() {
+        return suggestedPostPaid != null;
+    }
+
+    @JsonIgnore
+    public boolean hasSuggestedPostRefunded() {
+        return suggestedPostRefunded != null;
+    }
+
+    @JsonIgnore
+    public boolean hasChatOwnerChanged() {
+        return chatOwnerChanged != null;
+    }
+
+    @JsonIgnore
+    public boolean hasChatOwnerLeft() {
+        return chatOwnerLeft != null;
+    }
+
+    @JsonIgnore
+    public boolean hasSenderTag() {
+        return senderTag != null;
+    }
+
+    public boolean hasLivePhoto() {
+        return livePhoto != null;
+    }
+
+    @JsonIgnore
+    public boolean hasReceiverUser() {
+        return receiverUser != null;
+    }
+
+    @JsonIgnore
+    public boolean hasEphemeralMessageId() {
+        return ephemeralMessageId != null;
+    }
+
+    @JsonIgnore
+    public boolean hasCommunityChatAdded() {
+        return communityChatAdded != null;
+    }
+
+    @JsonIgnore
+    public boolean hasCommunityChatRemoved() {
+        return communityChatRemoved != null;
+    }
+
+    @JsonIgnore
+    public boolean hasCommunityChatJoined() {
+        return communityChatJoined != null;
+    }
+
+
 }
