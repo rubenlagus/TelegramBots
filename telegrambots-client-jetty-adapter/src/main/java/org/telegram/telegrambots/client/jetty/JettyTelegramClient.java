@@ -71,7 +71,6 @@ import org.telegram.telegrambots.meta.api.objects.richtext.InputRichMessage;
 import org.telegram.telegrambots.meta.api.objects.richtext.InputRichMessageMedia;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiRequestException;
-import org.telegram.telegrambots.meta.util.TelegramUrlUtils;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -876,7 +875,7 @@ public class JettyTelegramClient extends AbstractTelegramClient {
             }
 
             InputStreamResponseListener listener = new InputStreamResponseListener();
-            client.newRequest(TelegramUrlUtils.getFileUrl(telegramUrl, botToken, file.getFilePath())).send(listener);
+            client.newRequest(buildFileUrl(file.getFilePath())).send(listener);
             return CompletableFuture.completedFuture(listener.getInputStream());
         } catch (TelegramApiException e) {
             return CompletableFuture.failedFuture(e);
@@ -985,6 +984,18 @@ public class JettyTelegramClient extends AbstractTelegramClient {
         } catch (IOException | JacksonException e) {
             return CompletableFuture.failedFuture(new TelegramApiException("Unable to execute " + method.getMethod(), e));
         }
+    }
+
+    @SneakyThrows(URISyntaxException.class)
+    private URI buildFileUrl(String filePath) {
+        String path = "/file/bot" + botToken;
+        if (telegramUrl.isTestServer()) {
+            path += "/test";
+        }
+        path += "/" + (filePath.startsWith("/") ? filePath.substring(1) : filePath);
+
+        return new URI(telegramUrl.getSchema(), null, telegramUrl.getHost(), telegramUrl.getPort(),
+                path, null, null);
     }
 
     @SneakyThrows(URISyntaxException.class)

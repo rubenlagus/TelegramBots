@@ -10,7 +10,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.jspecify.annotations.NonNull;
 import org.mockito.MockitoAnnotations;
 import org.telegram.telegrambots.client.jetty.JettyTelegramClient;
 import org.telegram.telegrambots.meta.TelegramUrl;
@@ -49,6 +48,7 @@ import java.io.InputStream;
 import java.io.Serializable;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -191,23 +191,54 @@ public class TestTelegramClientIntegration {
 
     @Test
     void testDownloadFileAsStream() throws Exception {
-        webServer.setDispatcher(new Dispatcher() {
+        webServer.setDispatcher(fileDispatcher("/file/bot" + TOKEN + "/photos/someFile"));
+
+        try (InputStream is = client.downloadFileAsStream("photos/someFile")) {
+            String text = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+
+            assertEquals("someFileContent", text);
+        }
+    }
+
+    @Test
+    void testDownloadFileAsStreamUsesTestServerPrefix() throws Exception {
+        webServer.setDispatcher(fileDispatcher("/file/bot" + TOKEN + "/test/photos/someFile"));
+
+        HttpUrl mockUrl = webServer.url("");
+        TelegramUrl testServerUrl = TelegramUrl.builder()
+                .schema(mockUrl.scheme())
+                .host(mockUrl.host())
+                .port(mockUrl.port())
+                .testServer(true)
+                .build();
+        JettyTelegramClient testServerClient = new JettyTelegramClient(TOKEN, testServerUrl);
+
+        try (InputStream is = testServerClient.downloadFileAsStream("/photos/someFile")) {
+            assertEquals("someFileContent", new String(is.readAllBytes(), StandardCharsets.UTF_8));
+        }
+    }
+
+    @Test
+    void testDownloadFileAsStreamAsyncFailsWhenFilePathIsEmpty() {
+        org.telegram.telegrambots.meta.api.objects.File file = new org.telegram.telegrambots.meta.api.objects.File();
+
+        CompletableFuture<InputStream> future = client.downloadFileAsStreamAsync(file);
+
+        assertTrue(future.isCompletedExceptionally(),
+                "A file without a path must fail the future instead of throwing synchronously");
+    }
+
+    private static Dispatcher fileDispatcher(String expectedPath) {
+        return new Dispatcher() {
             @Override
-            public @NonNull MockResponse dispatch(@NonNull RecordedRequest request) {
-                String expectedPath = "/file/bot" + TOKEN + "/someFile";
+            public MockResponse dispatch(RecordedRequest request) {
                 if (expectedPath.equals(request.getPath())) {
                     return new MockResponse().setBody("someFileContent");
                 }
 
                 return new MockResponse().setResponseCode(404);
             }
-        });
-
-        try (InputStream is = client.downloadFileAsStream("someFile")) {
-            String text = new String(is.readAllBytes(), StandardCharsets.UTF_8);
-
-            assertEquals("someFileContent", text);
-        }
+        };
     }
 
     @Test

@@ -75,7 +75,6 @@ import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockVoiceN
 import org.telegram.telegrambots.meta.api.objects.richtext.InputRichMessage;
 import org.telegram.telegrambots.meta.api.objects.richtext.InputRichMessageMedia;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
-import org.telegram.telegrambots.meta.util.TelegramUrlUtils;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -867,7 +866,7 @@ public class OkHttpTelegramClient extends AbstractTelegramClient {
                 throw new TelegramApiException("Parameter file path can not be null or empty");
             }
             Request request = new Request.Builder()
-                    .url(TelegramUrlUtils.getFileUrl(telegramUrl, botToken, file.getFilePath()))
+                    .url(buildFileUrl(file.getFilePath()))
                     .get()
                     .build();
 
@@ -987,6 +986,25 @@ public class OkHttpTelegramClient extends AbstractTelegramClient {
         } catch (IOException | JacksonException e) {
             return CompletableFuture.failedFuture(new TelegramApiException("Unable to execute " + method.getMethod(), e));
         }
+    }
+
+    private HttpUrl buildFileUrl(String filePath) {
+        HttpUrl.Builder builder = new HttpUrl
+                .Builder()
+                .scheme(telegramUrl.getSchema())
+                .host(telegramUrl.getHost())
+                .port(telegramUrl.getPort())
+                .addPathSegment("file")
+                .addPathSegment("bot" + botToken);
+
+        if (telegramUrl.isTestServer()) {
+            builder.addPathSegment("test");
+        }
+
+        // addPathSegments keeps the slashes in multi-segment paths like "photos/file_0.jpg"
+        builder.addPathSegments(filePath.startsWith("/") ? filePath.substring(1) : filePath);
+
+        return builder.build();
     }
 
     private HttpUrl buildUrl(String methodPath) {
