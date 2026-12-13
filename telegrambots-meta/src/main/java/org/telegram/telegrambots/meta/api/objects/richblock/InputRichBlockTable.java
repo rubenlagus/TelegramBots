@@ -13,6 +13,7 @@ import lombok.ToString;
 import lombok.experimental.SuperBuilder;
 import lombok.extern.jackson.Jacksonized;
 import org.telegram.telegrambots.meta.api.objects.richtext.RichText;
+import org.telegram.telegrambots.meta.exceptions.TelegramApiValidationException;
 
 import java.util.List;
 
@@ -75,4 +76,22 @@ public class InputRichBlockTable implements InputRichBlock {
      */
     @JsonProperty(CAPTION_FIELD)
     private RichText caption;
+
+    @Override
+    public void validate() throws TelegramApiValidationException {
+        if (caption != null) {
+            InputRichBlockValidation.validateRichText(caption, this);
+        }
+        if (cells != null) {
+            for (List<RichBlockTableCell> row : cells) {
+                if (row != null) {
+                    for (RichBlockTableCell cell : row) {
+                        if (cell != null && cell.getText() != null) {
+                            InputRichBlockValidation.validateRichText(cell.getText(), this);
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

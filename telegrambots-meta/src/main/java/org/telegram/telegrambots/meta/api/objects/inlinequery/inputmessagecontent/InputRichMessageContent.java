@@ -13,6 +13,7 @@ import lombok.ToString;
 import lombok.experimental.SuperBuilder;
 import lombok.extern.jackson.Jacksonized;
 import org.telegram.telegrambots.meta.api.objects.richtext.InputRichMessage;
+import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockValidation;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiValidationException;
 
 /**
@@ -44,5 +45,7 @@ public class InputRichMessageContent implements InputMessageContent {
         if (richMessage == null) {
             throw new TelegramApiValidationException("RichMessage parameter can't be null", this);
         }
+        richMessage.validate();
+        InputRichBlockValidation.validateNoUploads(richMessage, this);
     }
 }

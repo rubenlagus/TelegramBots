@@ -13,6 +13,7 @@ import lombok.ToString;
 import lombok.experimental.SuperBuilder;
 import lombok.extern.jackson.Jacksonized;
 import org.telegram.telegrambots.meta.api.objects.media.InputMediaPhoto;
+import org.telegram.telegrambots.meta.exceptions.TelegramApiValidationException;
 
 /**
  * @author Ruben Bermudez
@@ -30,6 +31,7 @@ import org.telegram.telegrambots.meta.api.objects.media.InputMediaPhoto;
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class InputRichBlockPhoto implements InputRichBlock {
+    private static final long serialVersionUID = -1568689185313825306L;
     public static final String TYPE = "photo";
     private static final String TYPE_FIELD = "type";
     private static final String PHOTO_FIELD = "photo";
@@ -53,4 +55,10 @@ public class InputRichBlockPhoto implements InputRichBlock {
      */
     @JsonProperty(CAPTION_FIELD)
     private RichBlockCaption caption;
+
+    @Override
+    public void validate() throws TelegramApiValidationException {
+        InputRichBlockValidation.validateMedia(photo, this);
+        InputRichBlockValidation.validateCaption(caption, this);
+    }
 }
