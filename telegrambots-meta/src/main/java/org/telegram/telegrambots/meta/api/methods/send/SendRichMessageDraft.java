@@ -14,6 +14,7 @@ import lombok.experimental.SuperBuilder;
 import lombok.extern.jackson.Jacksonized;
 import org.telegram.telegrambots.meta.api.methods.botapimethods.BotApiMethodBoolean;
 import org.telegram.telegrambots.meta.api.objects.richtext.InputRichMessage;
+import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockValidation;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiValidationException;
 
 /**
@@ -99,6 +100,10 @@ public class SendRichMessageDraft extends BotApiMethodBoolean {
         if (draftId == null || draftId == 0) {
             throw new TelegramApiValidationException("DraftId parameter must be non-zero", this);
         }
+        if (richMessage == null) {
+            throw new TelegramApiValidationException("RichMessage parameter can't be null", this);
+        }
         richMessage.validate();
+        InputRichBlockValidation.validateNoUploadsFromMethod(richMessage, this);
     }
 }

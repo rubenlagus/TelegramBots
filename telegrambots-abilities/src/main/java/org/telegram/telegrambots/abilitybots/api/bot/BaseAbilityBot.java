@@ -3,6 +3,7 @@ package org.telegram.telegrambots.abilitybots.api.bot;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableList.Builder;
 import com.google.common.collect.ImmutableMap;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.telegram.telegrambots.abilitybots.api.db.DBContext;
@@ -13,6 +14,7 @@ import org.telegram.telegrambots.abilitybots.api.objects.MessageContext;
 import org.telegram.telegrambots.abilitybots.api.objects.Privacy;
 import org.telegram.telegrambots.abilitybots.api.objects.Reply;
 import org.telegram.telegrambots.abilitybots.api.objects.ReplyCollection;
+import org.telegram.telegrambots.abilitybots.api.objects.ReplyFlow;
 import org.telegram.telegrambots.abilitybots.api.objects.Stats;
 import org.telegram.telegrambots.abilitybots.api.sender.SilentSender;
 import org.telegram.telegrambots.abilitybots.api.toggle.AbilityToggle;
@@ -22,6 +24,7 @@ import org.telegram.telegrambots.abilitybots.api.util.Pair;
 import org.telegram.telegrambots.abilitybots.api.util.Trio;
 import org.telegram.telegrambots.longpolling.util.LongPollingSingleThreadUpdateConsumer;
 import org.telegram.telegrambots.meta.api.methods.groupadministration.GetChatAdministrators;
+import org.telegram.telegrambots.meta.api.methods.AnswerCallbackQuery;
 import org.telegram.telegrambots.meta.api.methods.widget.AnswerWidgetQuery;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.api.objects.User;
@@ -30,6 +33,7 @@ import org.telegram.telegrambots.meta.api.objects.chatmember.ChatMemberOwner;
 import org.telegram.telegrambots.meta.api.objects.message.Message;
 import org.telegram.telegrambots.meta.generics.TelegramClient;
 
+import java.io.Serializable;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -129,6 +133,10 @@ public abstract class BaseAbilityBot implements AbilityExtension, LongPollingSin
     // Reply registry
     private List<Reply> replies;
 
+    // Whether abilities, replies and stats have been registered
+    @Getter(AccessLevel.NONE)
+    private volatile boolean registered;
+
     public abstract long creatorId();
 
     protected BaseAbilityBot(TelegramClient telegramClient, String botUsername, DBContext db, AbilityToggle toggle) {
@@ -139,9 +147,26 @@ public abstract class BaseAbilityBot implements AbilityExtension, LongPollingSin
         this.silent = new SilentSender(telegramClient);
     }
 
+    /**
+     * Registers the abilities, replies and stats of this bot.
+     * <p>
+     * Calling this method is optional: the registration also happens automatically on the first consumed update.
+     * Subsequent calls are no-ops.
+     */
     public void onRegister() {
-        registerAbilities();
-        initStats();
+        ensureRegistered();
+    }
+
+    private void ensureRegistered() {
+        if (!registered) {
+            synchronized (this) {
+                if (!registered) {
+                    registerAbilities();
+                    initStats();
+                    registered = true;
+                }
+            }
+        }
     }
 
     /**
@@ -181,6 +206,7 @@ public abstract class BaseAbilityBot implements AbilityExtension, LongPollingSin
      */
     @Override
     public void consume(Update update) {
+        ensureRegistered();
         log.debug(format("[%s] New update [%s] received at %s", botUsername, update.getUpdateId(), now()));
         log.debug(update.toString());
         long millisStarted = System.currentTimeMillis();
@@ -190,6 +216,7 @@ public abstract class BaseAbilityBot implements AbilityExtension, LongPollingSin
                 .filter(this::checkBlacklist)
                 .map(this::addUser)
                 .filter(this::filterReply)
+                .filter(this::skipUnhandledChatlessCallback)
                 .filter(this::hasUser)
                 .map(this::getAbility)
                 .filter(this::validateAbility)
@@ -513,6 +540,9 @@ public abstract class BaseAbilityBot implements AbilityExtension, LongPollingSin
         if (answerWidgetQuery(update)) {
             return;
         }
+        if (answerCallbackQuery(update)) {
+            return;
+        }
         Long chatId = getChatId(update);
         if (chatId == null) {
             return;
@@ -531,8 +561,10 @@ public abstract class BaseAbilityBot implements AbilityExtension, LongPollingSin
         Locality abilityLocality = trio.b().locality();
         Boolean widgetUserMessage = AbilityUtils.isWidgetQueryFromUserChat(update);
         boolean widgetUpdate = Flag.WIDGET_QUERY.test(update) || Flag.SHARED_WIDGET_QUERY.test(update);
+        boolean callbackLocalityUnknown = Flag.CALLBACK_QUERY.test(update)
+                && update.getCallbackQuery().getMessage() == null;
         boolean isOk;
-        if (widgetUpdate && widgetUserMessage == null) {
+        if ((widgetUpdate && widgetUserMessage == null) || callbackLocalityUnknown) {
             isOk = abilityLocality == Locality.ALL;
         } else {
             Locality locality = (widgetUpdate ? widgetUserMessage : isUserMessage(update)) ? Locality.USER : Locality.GROUP;
@@ -558,6 +590,9 @@ public abstract class BaseAbilityBot implements AbilityExtension, LongPollingSin
      * @param ability ability that was attempted to be executed
      */
     protected void onLocalityViolation(Update update, Ability ability) {
+        if (answerCallbackQuery(update)) {
+            return;
+        }
         if (answerWidgetQuery(update)) {
             return;
         }
@@ -602,6 +637,9 @@ public abstract class BaseAbilityBot implements AbilityExtension, LongPollingSin
      * @param ability ability that was attempted to be executed
      */
     protected void onPrivacyViolation(Update update, Ability ability) {
+        if (answerCallbackQuery(update)) {
+            return;
+        }
         if (answerWidgetQuery(update)) {
             return;
         }
@@ -626,6 +664,25 @@ public abstract class BaseAbilityBot implements AbilityExtension, LongPollingSin
             return true;
         }
         return false;
+    }
+
+    private boolean answerCallbackQuery(Update update) {
+        if (Flag.CALLBACK_QUERY.test(update) && getChatId(update) == null) {
+            String callbackQueryId = update.getCallbackQuery().getId();
+            if (callbackQueryId != null) {
+                silent.execute(AnswerCallbackQuery.builder().callbackQueryId(callbackQueryId).build());
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private boolean skipUnhandledChatlessCallback(Update update) {
+        if (Flag.CALLBACK_QUERY.test(update) && getChatId(update) == null) {
+            answerCallbackQuery(update);
+            return false;
+        }
+        return true;
     }
 
     boolean validateAbility(Trio<Update, Ability, String[]> trio) {
@@ -713,6 +770,35 @@ public abstract class BaseAbilityBot implements AbilityExtension, LongPollingSin
     }
 
     boolean filterReply(Update update) {
+        if (Flag.CALLBACK_QUERY.test(update)) {
+            try (AbilityUtils.ReplyFlowKeyScope ignored = AbilityUtils.pinReplyFlowKey(
+                    update, db, db.<Serializable, Integer>getMap(ReplyFlow.ReplyFlowBuilder.STATES))) {
+                return filterCallbackReplies(update);
+            }
+        }
+        return filterReplies(update);
+    }
+
+    private boolean filterCallbackReplies(Update update) {
+        boolean unconsumed = true;
+        for (Reply reply : replies) {
+            boolean matches = runSilently(() -> reply.isOkFor(update), reply.name());
+            if (!matches) {
+                AbilityUtils.discardReplyFlowKeyCandidate(update);
+                continue;
+            }
+            AbilityUtils.commitReplyFlowKey(update);
+            boolean replyResult = runSilently(() -> {
+                reply.actOn(this, update);
+                updateReplyStats(reply);
+                return false;
+            }, reply.name());
+            unconsumed = unconsumed && replyResult;
+        }
+        return unconsumed;
+    }
+
+    private boolean filterReplies(Update update) {
         return replies.stream()
                 .filter(reply -> runSilently(() -> reply.isOkFor(update), reply.name()))
                 .map(reply -> runSilently(() -> {

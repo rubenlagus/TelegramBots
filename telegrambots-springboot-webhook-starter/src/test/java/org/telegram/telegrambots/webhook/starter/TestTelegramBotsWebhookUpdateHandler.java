@@ -7,14 +7,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.test.web.client.TestRestTemplate;
-import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.ResponseEntity;
+import org.springframework.test.web.servlet.client.EntityExchangeResult;
+import org.springframework.test.web.servlet.client.RestTestClient;
 import org.telegram.telegrambots.meta.api.methods.GetMe;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
@@ -39,6 +37,7 @@ import static org.junit.jupiter.api.Assertions.fail;
         },
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT
 )
+@AutoConfigureRestTestClient
 public class TestTelegramBotsWebhookUpdateHandler {
 
     private static final AtomicReference<Update> updateReceived = new AtomicReference<>(null);
@@ -47,11 +46,8 @@ public class TestTelegramBotsWebhookUpdateHandler {
     private static final AtomicBoolean setWebhookCalled = new AtomicBoolean(false);
     private static final AtomicBoolean deleteWebhookCalled = new AtomicBoolean(false);
 
-    @LocalServerPort
-    private int port;
-
     @Autowired
-    private TestRestTemplate restTemplate;
+    private RestTestClient restTestClient;
 
     @Autowired
     public TelegramBotsSpringWebhookApplication telegramApplication;
@@ -107,13 +103,9 @@ public class TestTelegramBotsWebhookUpdateHandler {
             assertTrue(setWebhookCalled.get());
             assertTrue(deleteWebhookCalled.get());
 
-            ResponseEntity<GetMe> response = this.restTemplate.exchange("http://localhost:" + port + "/mytestbot",
-                    HttpMethod.POST,
-                    new HttpEntity<>(update),
-                    GetMe.class
-            );
+            EntityExchangeResult<GetMe> response = postUpdate("/mytestbot", update);
 
-            assertFalse(response.getStatusCode().is2xxSuccessful());
+            assertFalse(response.getStatus().is2xxSuccessful());
             assertNull(updateReceived.get());
 
             setWebhookCalled.set(false);
@@ -124,17 +116,12 @@ public class TestTelegramBotsWebhookUpdateHandler {
             assertTrue(setWebhookCalled.get());
             assertFalse(deleteWebhookCalled.get());
 
-            ResponseEntity<GetMe> response2 = this.restTemplate.exchange("http://localhost:" + port + "/mytestbot",
-                    HttpMethod.POST,
-                    new HttpEntity<>(update),
-                    GetMe.class
-            );
-            assertTrue(response2.getStatusCode().is2xxSuccessful());
+            EntityExchangeResult<GetMe> response2 = postUpdate("/mytestbot", update);
+            assertTrue(response2.getStatus().is2xxSuccessful());
 
             await().atMost(10, TimeUnit.SECONDS).until(() -> updateReceived.get() != null);
 
-            assertNotNull(response2);
-            assertNotNull(response2.getBody());
+            assertNotNull(response2.getResponseBody());
             assertNotNull(updateReceived.get());
             assertEquals(12345, updateReceived.get().getUpdateId());
         } catch (TelegramApiException e) {
@@ -150,30 +137,22 @@ public class TestTelegramBotsWebhookUpdateHandler {
         Update update = new Update();
         update.setUpdateId(12345);
 
-        ResponseEntity<GetMe> response = this.restTemplate.exchange("http://localhost:" + port + "/mytestbot",
-                HttpMethod.POST,
-                new HttpEntity<>(update),
-                GetMe.class
-        );
-        assertTrue(response.getStatusCode().is2xxSuccessful());
+        EntityExchangeResult<GetMe> response = postUpdate("/mytestbot", update);
+        assertTrue(response.getStatus().is2xxSuccessful());
 
         await().atMost(10, TimeUnit.SECONDS).until(() -> updateReceived.get() != null);
 
-        assertNotNull(response.getBody());
+        assertNotNull(response.getResponseBody());
         assertNull(updateReceived2.get());
         assertNotNull(updateReceived.get());
         assertEquals(12345, updateReceived.get().getUpdateId());
 
-        ResponseEntity<GetMe> response2 = this.restTemplate.exchange("http://localhost:" + port + "/mytestbot2",
-                HttpMethod.POST,
-                new HttpEntity<>(update),
-                GetMe.class
-        );
-        assertTrue(response2.getStatusCode().is2xxSuccessful());
+        EntityExchangeResult<GetMe> response2 = postUpdate("/mytestbot2", update);
+        assertTrue(response2.getStatus().is2xxSuccessful());
 
         await().atMost(10, TimeUnit.SECONDS).until(() -> updateReceived2.get() != null);
 
-        assertNotNull(response2.getBody());
+        assertNotNull(response2.getResponseBody());
         assertNotNull(updateReceived2.get());
         assertEquals(12345, updateReceived2.get().getUpdateId());
     }
@@ -185,16 +164,12 @@ public class TestTelegramBotsWebhookUpdateHandler {
         Update update = new Update();
         update.setUpdateId(12345);
 
-        ResponseEntity<GetMe> response = this.restTemplate.exchange("http://localhost:" + port + "/mytestbot",
-                HttpMethod.POST,
-                new HttpEntity<>(update),
-                GetMe.class
-        );
-        assertTrue(response.getStatusCode().is2xxSuccessful());
+        EntityExchangeResult<GetMe> response = postUpdate("/mytestbot", update);
+        assertTrue(response.getStatus().is2xxSuccessful());
 
         await().atMost(10, TimeUnit.SECONDS).until(() -> updateReceived.get() != null);
 
-        assertNotNull(response.getBody());
+        assertNotNull(response.getResponseBody());
         assertNotNull(updateReceived.get());
         assertEquals(12345, updateReceived.get().getUpdateId());
 
@@ -202,16 +177,12 @@ public class TestTelegramBotsWebhookUpdateHandler {
 
         update.setUpdateId(99999);
 
-        ResponseEntity<GetMe> response2 = this.restTemplate.exchange("http://localhost:" + port + "/mytestbot2",
-                HttpMethod.POST,
-                new HttpEntity<>(update),
-                GetMe.class
-        );
-        assertTrue(response2.getStatusCode().is2xxSuccessful());
+        EntityExchangeResult<GetMe> response2 = postUpdate("/mytestbot2", update);
+        assertTrue(response2.getStatus().is2xxSuccessful());
 
         await().atMost(10, TimeUnit.SECONDS).until(() -> updateReceived.get() != null);
 
-        assertNull(response2.getBody());
+        assertNull(response2.getResponseBody());
         assertNotNull(updateReceived.get());
         assertEquals(12345, updateReceived.get().getUpdateId());
     }
@@ -259,6 +230,15 @@ public class TestTelegramBotsWebhookUpdateHandler {
                     () -> {}
             );
         }
+    }
+
+    private EntityExchangeResult<GetMe> postUpdate(String botPath, Update update) {
+        return this.restTestClient.post()
+                .uri(botPath)
+                .body(update)
+                .exchange()
+                .expectBody(GetMe.class)
+                .returnResult();
     }
 
     @SpringBootApplication
