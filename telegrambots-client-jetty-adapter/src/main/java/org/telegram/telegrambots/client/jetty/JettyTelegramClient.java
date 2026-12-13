@@ -868,9 +868,12 @@ public class JettyTelegramClient extends AbstractTelegramClient {
             if (file == null) {
                 throw new TelegramApiException("Parameter file can not be null");
             }
+            if (file.getFilePath() == null || file.getFilePath().isEmpty()) {
+                throw new TelegramApiException("Parameter file path can not be null or empty");
+            }
 
             InputStreamResponseListener listener = new InputStreamResponseListener();
-            client.newRequest(file.getFileUrl(botToken)).send(listener);
+            client.newRequest(buildFileUrl(file.getFilePath())).send(listener);
             return CompletableFuture.completedFuture(listener.getInputStream());
         } catch (TelegramApiException e) {
             return CompletableFuture.failedFuture(e);
@@ -979,6 +982,18 @@ public class JettyTelegramClient extends AbstractTelegramClient {
         } catch (IOException | JacksonException e) {
             return CompletableFuture.failedFuture(new TelegramApiException("Unable to execute " + method.getMethod(), e));
         }
+    }
+
+    @SneakyThrows(URISyntaxException.class)
+    private URI buildFileUrl(@NonNull String filePath) {
+        String path = "/file/bot" + botToken;
+        if (telegramUrl.isTestServer()) {
+            path += "/test";
+        }
+        path += "/" + (filePath.startsWith("/") ? filePath.substring(1) : filePath);
+
+        return new URI(telegramUrl.getSchema(), null, telegramUrl.getHost(), telegramUrl.getPort(),
+                path, null, null);
     }
 
     @SneakyThrows(URISyntaxException.class)
