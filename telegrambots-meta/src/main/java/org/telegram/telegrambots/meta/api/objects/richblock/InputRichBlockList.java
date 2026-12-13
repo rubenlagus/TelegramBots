@@ -11,6 +11,7 @@ import lombok.Setter;
 import lombok.ToString;
 import lombok.experimental.SuperBuilder;
 import lombok.extern.jackson.Jacksonized;
+import org.telegram.telegrambots.meta.exceptions.TelegramApiValidationException;
 
 import java.util.List;
 
@@ -30,6 +31,7 @@ import java.util.List;
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class InputRichBlockList implements InputRichBlock {
+    private static final long serialVersionUID = -2339181834383704535L;
     public static final String TYPE = "list";
     private static final String TYPE_FIELD = "type";
     private static final String ITEMS_FIELD = "items";
@@ -46,4 +48,17 @@ public class InputRichBlockList implements InputRichBlock {
     @JsonProperty(ITEMS_FIELD)
     @NonNull
     private List<InputRichBlockListItem> items;
+
+    @Override
+    public void validate() throws TelegramApiValidationException {
+        if (items == null) {
+            throw new TelegramApiValidationException("List items cannot be null", this);
+        }
+        for (InputRichBlockListItem item : items) {
+            if (item == null) {
+                throw new TelegramApiValidationException("List item cannot be null", this);
+            }
+            item.validate();
+        }
+    }
 }

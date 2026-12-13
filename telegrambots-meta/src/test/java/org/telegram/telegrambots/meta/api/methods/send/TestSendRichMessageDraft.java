@@ -49,6 +49,32 @@ public class TestSendRichMessageDraft {
     }
 
     @Test
+    public void testSendRichMessageDraftAllowsEncodedHtmlMediaMarkup() {
+        SendRichMessageDraft method = SendRichMessageDraft.builder()
+                .chatId(123456L)
+                .draftId(1)
+                .richMessage(InputRichMessage.builder()
+                        .html("<img src='https&#58;//example.com/photo.jpg'>")
+                        .build())
+                .build();
+
+        assertDoesNotThrow(method::validate);
+    }
+
+    @Test
+    public void testSendRichMessageDraftAllowsMarkdownCodeExampleOfMedia() {
+        SendRichMessageDraft method = SendRichMessageDraft.builder()
+                .chatId(123456L)
+                .draftId(1)
+                .richMessage(InputRichMessage.builder()
+                        .markdown("`![photo](https://example.com/photo.jpg)`")
+                        .build())
+                .build();
+
+        assertDoesNotThrow(method::validate);
+    }
+
+    @Test
     public void testSendRichMessageDraftValidationZeroDraftId() {
         SendRichMessageDraft method = SendRichMessageDraft.builder()
                 .chatId(123456L)
