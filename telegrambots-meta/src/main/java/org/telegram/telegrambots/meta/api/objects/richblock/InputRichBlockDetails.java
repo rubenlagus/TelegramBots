@@ -13,6 +13,7 @@ import lombok.ToString;
 import lombok.experimental.SuperBuilder;
 import lombok.extern.jackson.Jacksonized;
 import org.telegram.telegrambots.meta.api.objects.richtext.RichText;
+import org.telegram.telegrambots.meta.exceptions.TelegramApiValidationException;
 
 import java.util.List;
 
@@ -32,6 +33,7 @@ import java.util.List;
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class InputRichBlockDetails implements InputRichBlock {
+    private static final long serialVersionUID = 457881261177048747L;
     public static final String TYPE = "details";
     private static final String TYPE_FIELD = "type";
     private static final String SUMMARY_FIELD = "summary";
@@ -63,4 +65,10 @@ public class InputRichBlockDetails implements InputRichBlock {
      */
     @JsonProperty(IS_OPEN_FIELD)
     private Boolean isOpen;
+
+    @Override
+    public void validate() throws TelegramApiValidationException {
+        InputRichBlockValidation.validateRichText(summary, this);
+        InputRichBlockValidation.validateBlocks(blocks, this);
+    }
 }

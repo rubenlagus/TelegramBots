@@ -33,6 +33,7 @@ import java.util.List;
 @Jacksonized
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class InputMediaVideo extends InputMedia {
+    private static final long serialVersionUID = 1186805954231285353L;
     private static final String TYPE = "video";
 
     private static final String WIDTH_FIELD = "width";
@@ -127,6 +128,14 @@ public class InputMediaVideo extends InputMedia {
         super.validate();
 
         if (cover !=null) {
+            cover.validate();
+        }
+    }
+
+    @Override
+    public void validateForRichBlock() throws TelegramApiValidationException {
+        super.validateForRichBlock();
+        if (cover != null) {
             cover.validate();
         }
     }

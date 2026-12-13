@@ -11,6 +11,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.telegram.telegrambots.meta.TelegramUrl;
 import org.telegram.telegrambots.meta.api.methods.SetMyProfilePhoto;
+import org.telegram.telegrambots.meta.api.methods.SetMySettings;
 import org.telegram.telegrambots.meta.api.methods.botapimethods.BotApiMethodMessage;
 import org.telegram.telegrambots.meta.api.methods.botapimethods.PartialBotApiMethod;
 import org.telegram.telegrambots.meta.api.methods.send.CallbackReplyMethod;
@@ -45,6 +46,7 @@ import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockAnimat
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockCollage;
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockDetails;
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockDocument;
+import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockExpandableBlockQuotation;
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockList;
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockListItem;
 import org.telegram.telegrambots.meta.api.objects.richblock.InputRichBlockPhoto;
@@ -79,6 +81,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class TestJettyCallbackReplies {
     private static final String MESSAGE = "{\"ok\":true,\"result\":{\"message_id\":42,\"date\":123,\"chat\":{\"id\":1,\"type\":\"private\"},\"text\":\"hello\"}}";
     private static final String TRUE = "{\"ok\":true,\"result\":true}";
+    private static final String EPHEMERAL_MESSAGE = "{\"ok\":true,\"result\":{\"message_id\":0,"
+            + "\"ephemeral_message_id\":62337387,\"date\":1796584999,"
+            + "\"chat\":{\"id\":-3,\"type\":\"group\",\"title\":\"test\"},"
+            + "\"receiver_user\":{\"id\":2,\"is_bot\":false,\"first_name\":\"user\"},"
+            + "\"text\":\"callback-only reply\"}}";
     private static final JsonMapper MAPPER = new JsonMapper();
 
     private MockWebServer server;
@@ -127,6 +134,49 @@ class TestJettyCallbackReplies {
     }
 
     @Test
+    void callbackOnlyResolvedWithEphemeralMessageWhenTelegramAnswersWithMessage() throws Exception {
+        SendMessage callbackOnly = SendMessage.builder().text("hello")
+                .ephemeralMessageParameters(callbackParameters()).build();
+        respond(EPHEMERAL_MESSAGE);
+        SendMessageResult result = client.executeWithResult(callbackOnly);
+        assertFalse(result.isCallbackSuccess());
+        assertEquals(0, result.getMessage().getMessageId());
+        assertEquals(62337387, result.getMessage().getEphemeralMessageId());
+        assertEquals("cq-1", MAPPER.readTree(request().getBody().readUtf8())
+                .path("ephemeral_message_parameters").path("callback_query_id").asText());
+
+        respond(EPHEMERAL_MESSAGE);
+        SendMessageResult async = client.executeWithResultAsync(callbackOnly).get(5, TimeUnit.SECONDS);
+        assertFalse(async.isCallbackSuccess());
+        assertEquals(62337387, async.getMessage().getEphemeralMessageId());
+        request();
+    }
+
+    @Test
+    void setMySettingsSendsMappedBooleanFields() throws Exception {
+        SetMySettings settings = SetMySettings.builder()
+                .supportsInlineQueries(true)
+                .needsInlineQueryLocation(false)
+                .canJoinGroups(true)
+                .canReadAllGroupMessages(false)
+                .callbackQueryMode("inline")
+                .build();
+        respond(TRUE);
+
+        assertTrue(client.execute(settings));
+
+        RecordedRequest request = request();
+        assertEquals("/bottoken/setMySettings", request.getPath());
+        JsonNode body = MAPPER.readTree(request.getBody().readUtf8());
+        assertTrue(body.get("supports_inline_queries").booleanValue());
+        assertFalse(body.get("needs_inline_query_location").booleanValue());
+        assertTrue(body.get("can_join_groups").booleanValue());
+        assertFalse(body.get("can_read_all_group_messages").booleanValue());
+        assertEquals("inline", body.get("callback_query_mode").asText());
+        assertFalse(body.has("can_manage_bots"));
+    }
+
+    @Test
     void asyncResponseVariantDoesNotDependOnLaterRequestMutation() throws Exception {
         SendMessage callbackOnly = SendMessage.builder().text("hello")
                 .ephemeralMessageParameters(callbackParameters()).build();
@@ -158,7 +208,17 @@ class TestJettyCallbackReplies {
                 InputRichBlockListItem.builder().blocks(List.of(photo)).build())).build();
         InputRichBlockDetails details = InputRichBlockDetails.builder().summary(new RichTextPlain("summary"))
                 .blocks(List.of(collage, list)).build();
-        SendRichMessage method = SendRichMessage.builder().richMessage(InputRichMessage.builder().blocks(List.of(details)).build())
+        InputRichBlockExpandableBlockQuotation expandableQuotation = InputRichBlockExpandableBlockQuotation.builder()
+                .blocks(List.of(InputRichBlockDetails.builder().summary(new RichTextPlain("expandable"))
+                        .blocks(List.of(InputRichBlockPhoto.builder()
+                                .photo(new InputMediaPhoto(upload("expandable.jpg").getNewMediaStream(), "expandable.jpg"))
+                                .build()))
+                        .build(), InputRichBlockDocument.builder()
+                        .document(new InputMediaDocument("existing-document-id"))
+                        .build()))
+                .build();
+        SendRichMessage method = SendRichMessage.builder().richMessage(InputRichMessage.builder()
+                        .blocks(List.of(details, expandableQuotation)).build())
                 .replyParameters(ReplyParameters.builder().messageId(42)
                         .quoteRichTexts(List.of(new RichTextPlain("quoted"))).build())
                 .ephemeralMessageParameters(callbackParameters()).build();
@@ -167,11 +227,13 @@ class TestJettyCallbackReplies {
         assertTrue(client.executeWithResultAsync(method).get(5, TimeUnit.SECONDS).isCallbackSuccess());
         String body = request().getBody().readUtf8();
         assertTrue(body.contains("\"quote_rich_texts\":[\"quoted\"]"), body);
-        for (String fileName : List.of("animation.gif", "document.pdf", "photo.jpg")) {
+        for (String fileName : List.of("animation.gif", "document.pdf", "photo.jpg", "expandable.jpg")) {
             assertTrue(body.contains("attach://" + fileName), body);
             assertTrue(body.contains("name=\"" + fileName + "\""), body);
             assertTrue(body.contains("filename=\"" + fileName + "\""), body);
         }
+        assertTrue(body.contains("existing-document-id"), body);
+        assertFalse(body.contains("name=\"existing-document-id\""), body);
     }
 
     @Test
