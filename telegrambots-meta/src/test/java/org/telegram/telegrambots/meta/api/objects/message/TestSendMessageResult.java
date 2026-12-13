@@ -36,17 +36,31 @@ class TestSendMessageResult {
     }
 
     @Test
-    void rejectsResultVariantThatDoesNotMatchRequest() {
+    void rejectsTrueResultForNonCallbackOnlyRequest() {
+        assertThrows(TelegramApiRequestException.class,
+                () -> SendMessageResult.deserializeResponse("{\"ok\":true,\"result\":true}", method));
+    }
+
+    @Test
+    void acceptsMessageResultForCallbackOnlyRequest() throws Exception {
         SendMessage callbackOnlyMethod = SendMessage.builder().text("hello")
                 .ephemeralMessageParameters(EphemeralMessageParameters.builder().callbackQueryId("callback").build())
                 .build();
-        String messageResponse = "{\"ok\":true,\"result\":{\"message_id\":3,\"date\":1,"
-                + "\"chat\":{\"id\":1,\"type\":\"private\"}}}";
+        String messageResponse = "{\"ok\":true,\"result\":{\"message_id\":0,\"ephemeral_message_id\":62337387,"
+                + "\"date\":1796584999,\"chat\":{\"id\":-3,\"type\":\"group\",\"title\":\"test\"},"
+                + "\"receiver_user\":{\"id\":2,\"is_bot\":false,\"first_name\":\"user\"},"
+                + "\"text\":\"callback-only reply\"}}";
 
-        assertThrows(TelegramApiRequestException.class,
-                () -> SendMessageResult.deserializeResponse("{\"ok\":true,\"result\":true}", method));
-        assertThrows(TelegramApiRequestException.class,
-                () -> SendMessageResult.deserializeResponse(messageResponse, callbackOnlyMethod));
+        SendMessageResult result = SendMessageResult.deserializeResponse(messageResponse, callbackOnlyMethod);
+        assertFalse(result.isCallbackSuccess());
+        assertEquals(0, result.getMessage().getMessageId());
+        assertEquals(62337387, result.getMessage().getEphemeralMessageId());
+        assertEquals(2L, result.getMessage().getReceiverUser().getId());
+        assertEquals("callback-only reply", result.getMessage().getText());
+
+        SendMessageResult captured = SendMessageResult.deserializeResponse(messageResponse, callbackOnlyMethod, true);
+        assertFalse(captured.isCallbackSuccess());
+        assertEquals(62337387, captured.getMessage().getEphemeralMessageId());
     }
 
     @Test

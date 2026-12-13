@@ -79,6 +79,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class TestJettyCallbackReplies {
     private static final String MESSAGE = "{\"ok\":true,\"result\":{\"message_id\":42,\"date\":123,\"chat\":{\"id\":1,\"type\":\"private\"},\"text\":\"hello\"}}";
     private static final String TRUE = "{\"ok\":true,\"result\":true}";
+    private static final String EPHEMERAL_MESSAGE = "{\"ok\":true,\"result\":{\"message_id\":0,"
+            + "\"ephemeral_message_id\":62337387,\"date\":1796584999,"
+            + "\"chat\":{\"id\":-3,\"type\":\"group\",\"title\":\"test\"},"
+            + "\"receiver_user\":{\"id\":2,\"is_bot\":false,\"first_name\":\"user\"},"
+            + "\"text\":\"callback-only reply\"}}";
     private static final JsonMapper MAPPER = new JsonMapper();
 
     private MockWebServer server;
@@ -124,6 +129,25 @@ class TestJettyCallbackReplies {
         assertFalse(body.path("ephemeral_message_parameters").has("receiver_user_id"));
         assertFalse(body.has("chat_id"));
         assertFalse(body.has("callbackOnly"));
+    }
+
+    @Test
+    void callbackOnlyResolvedWithEphemeralMessageWhenTelegramAnswersWithMessage() throws Exception {
+        SendMessage callbackOnly = SendMessage.builder().text("hello")
+                .ephemeralMessageParameters(callbackParameters()).build();
+        respond(EPHEMERAL_MESSAGE);
+        SendMessageResult result = client.executeWithResult(callbackOnly);
+        assertFalse(result.isCallbackSuccess());
+        assertEquals(0, result.getMessage().getMessageId());
+        assertEquals(62337387, result.getMessage().getEphemeralMessageId());
+        assertEquals("cq-1", MAPPER.readTree(request().getBody().readUtf8())
+                .path("ephemeral_message_parameters").path("callback_query_id").asText());
+
+        respond(EPHEMERAL_MESSAGE);
+        SendMessageResult async = client.executeWithResultAsync(callbackOnly).get(5, TimeUnit.SECONDS);
+        assertFalse(async.isCallbackSuccess());
+        assertEquals(62337387, async.getMessage().getEphemeralMessageId());
+        request();
     }
 
     @Test
