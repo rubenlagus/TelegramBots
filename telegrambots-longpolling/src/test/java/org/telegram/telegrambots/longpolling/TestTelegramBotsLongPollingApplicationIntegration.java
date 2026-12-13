@@ -24,6 +24,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -267,6 +268,35 @@ public class TestTelegramBotsLongPollingApplicationIntegration {
             await().atMost(5, TimeUnit.SECONDS).until(() -> updateReceived.size() == 4);
 
             assertEquals(4, updateReceived.stream().map(Update::getUpdateId).distinct().count());
+        } catch (Exception e) {
+            fail(e);
+        }
+    }
+
+    @Test
+    public void testPollingContinuesAndUpdatesAreRetriedWhenConsumerThrowsUnexpectedException() {
+        try {
+            List<Update> updateReceived = new ArrayList<>();
+            AtomicBoolean firstAttempt = new AtomicBoolean(true);
+
+            Dispatcher dispatcher = getDispatcher(List.of(getFakeUpdates1(), getFakeUpdates1(), getFakeUpdates2()));
+            webServer.setDispatcher(dispatcher);
+
+            application.registerBot("TOKEN",
+                    () -> telegramUrl,
+                    new DefaultGetUpdatesGenerator(),
+                    (LongPollingUpdateConsumer) updates -> {
+                        if (firstAttempt.getAndSet(false)) {
+                            throw new IllegalStateException("Simulated consumer failure");
+                        }
+                        updateReceived.addAll(updates);
+                    });
+
+            await().atMost(10, TimeUnit.SECONDS)
+                    .until(() -> updateReceived.stream()
+                            .map(Update::getUpdateId)
+                            .collect(Collectors.toSet())
+                            .containsAll(List.of(1, 2, 3, 4)));
         } catch (Exception e) {
             fail(e);
         }
