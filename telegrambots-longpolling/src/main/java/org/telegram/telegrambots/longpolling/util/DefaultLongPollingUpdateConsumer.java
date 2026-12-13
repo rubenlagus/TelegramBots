@@ -187,10 +187,9 @@ public abstract class DefaultLongPollingUpdateConsumer implements LongPollingUpd
     public void close() {
         updatesProcessorExecutor.shutdown();
         if (shutdownHook == null || Boolean.TRUE.equals(processingUpdate.get())) {
-            // Nothing to drain explicitly: a non-daemon worker keeps the JVM alive until it is done.
-            // If close() was called from the worker thread itself, waiting for termination would
-            // block that thread; queued updates are still processed and the shutdown hook (if any)
-            // keeps the JVM alive until they are done.
+            // Either the executor is caller-owned, or close() was called from the worker thread
+            // itself. In both cases there is no hook to remove here; waiting would either be the
+            // caller's responsibility or block the worker. Queued updates are still processed.
             return;
         }
         shutdownAndAwaitTermination(updatesProcessorExecutor);
