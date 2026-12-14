@@ -498,9 +498,11 @@ public class OkHttpTelegramClient extends AbstractTelegramClient {
                     .addPart(SendPaidMedia.BUSINESS_CONNECTION_ID_FIELD, sendPaidMedia.getBusinessConnectionId())
                     .addPart(SendPaidMedia.PAYLOAD_FIELD, sendPaidMedia.getPayload())
                     .addPart(SendPaidMedia.ALLOW_PAID_BROADCAST_FIELD, sendPaidMedia.getAllowPaidBroadcast())
+                .addPart(SendPaidMedia.DIRECT_MESSAGES_TOPIC_ID_FIELD, sendPaidMedia.getDirectMessagesTopicId())
                     .addJsonPart(SendPaidMedia.CAPTION_ENTITIES_FIELD, sendPaidMedia.getCaptionEntities())
                     .addJsonPart(SendPaidMedia.REPLY_MARKUP_FIELD, sendPaidMedia.getReplyMarkup())
-                    .addJsonPart(SendPaidMedia.REPLY_PARAMETERS_FIELD, sendPaidMedia.getReplyParameters());
+                    .addJsonPart(SendPaidMedia.REPLY_PARAMETERS_FIELD, sendPaidMedia.getReplyParameters())
+                .addJsonPart(SendPaidMedia.SUGGESTED_POST_PARAMETERS_FIELD, sendPaidMedia.getSuggestedPostParameters());
 
 
             Request httpPost = new Request.Builder().url(url).post(builder.build()).build();
