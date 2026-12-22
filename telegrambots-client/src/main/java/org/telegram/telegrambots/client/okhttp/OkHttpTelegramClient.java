@@ -862,8 +862,11 @@ public class OkHttpTelegramClient extends AbstractTelegramClient {
             if (file == null) {
                 throw new TelegramApiException("Parameter file can not be null");
             }
+            if (file.getFilePath() == null || file.getFilePath().isEmpty()) {
+                throw new TelegramApiException("Parameter file path can not be null or empty");
+            }
             Request request = new Request.Builder()
-                    .url(file.getFileUrl(botToken))
+                    .url(buildFileUrl(file.getFilePath()))
                     .get()
                     .build();
 
@@ -983,6 +986,25 @@ public class OkHttpTelegramClient extends AbstractTelegramClient {
         } catch (IOException | JacksonException e) {
             return CompletableFuture.failedFuture(new TelegramApiException("Unable to execute " + method.getMethod(), e));
         }
+    }
+
+    private HttpUrl buildFileUrl(@NonNull String filePath) {
+        HttpUrl.Builder builder = new HttpUrl
+                .Builder()
+                .scheme(telegramUrl.getSchema())
+                .host(telegramUrl.getHost())
+                .port(telegramUrl.getPort())
+                .addPathSegment("file")
+                .addPathSegment("bot" + botToken);
+
+        if (telegramUrl.isTestServer()) {
+            builder.addPathSegment("test");
+        }
+
+        // addPathSegments keeps the slashes in multi-segment paths like "photos/file_0.jpg"
+        builder.addPathSegments(filePath.startsWith("/") ? filePath.substring(1) : filePath);
+
+        return builder.build();
     }
 
     private HttpUrl buildUrl(String methodPath) {
