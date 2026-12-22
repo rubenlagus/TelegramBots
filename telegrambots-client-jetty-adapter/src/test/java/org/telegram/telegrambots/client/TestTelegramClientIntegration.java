@@ -20,6 +20,7 @@ import org.telegram.telegrambots.meta.api.methods.send.SendAnimation;
 import org.telegram.telegrambots.meta.api.methods.send.SendAudio;
 import org.telegram.telegrambots.meta.api.methods.send.SendDocument;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
+import org.telegram.telegrambots.meta.api.methods.send.SendPaidMedia;
 import org.telegram.telegrambots.meta.api.methods.send.SendPhoto;
 import org.telegram.telegrambots.meta.api.methods.send.SendRichMessage;
 import org.telegram.telegrambots.meta.api.methods.send.SendSticker;
@@ -30,6 +31,7 @@ import org.telegram.telegrambots.meta.api.methods.updatingmessages.EditEphemeral
 import org.telegram.telegrambots.meta.api.objects.InputFile;
 import org.telegram.telegrambots.meta.api.objects.ephemeral.EphemeralMessageParameters;
 import org.telegram.telegrambots.meta.api.objects.media.InputMediaPhoto;
+import org.telegram.telegrambots.meta.api.objects.media.paid.InputPaidMediaPhoto;
 import org.telegram.telegrambots.meta.api.objects.message.Message;
 import org.telegram.telegrambots.meta.api.objects.photo.PhotoSize;
 import org.telegram.telegrambots.meta.api.objects.photo.input.InputProfilePhotoStatic;
@@ -434,6 +436,35 @@ public class TestTelegramClientIntegration {
         assertTrue(body.contains("name=\"suggested_post_parameters\""), body);
         assertTrue(body.contains("\"send_date\":1700000000"), body);
         assertFalse(body.contains("SuggestedPostParameters("), body);
+    }
+
+    /**
+     * SendPaidMedia declares direct_messages_topic_id and suggested_post_parameters, but its
+     * multipart builder used to drop both fields. Asserts they reach the wire.
+     */
+    @Test
+    void testSendPaidMediaWritesTopicAndSuggestedPostParameters() throws Exception {
+        SendPaidMedia method = SendPaidMedia.builder()
+                .chatId("someChatId")
+                .starCount(1)
+                .directMessagesTopicId(123)
+                .suggestedPostParameters(SuggestedPostParameters.builder().sendDate(1700000000).build())
+                .media(List.of(new InputPaidMediaPhoto("test-media-id")))
+                .build();
+
+        Message responseMessage = new Message();
+        responseMessage.setChat(TestData.GROUP_CHAT);
+        responseMessage.setFrom(TestData.TEST_USER);
+        mockMethod(method, responseMessage);
+
+        client.execute(method);
+
+        String body = webServer.takeRequest().getBody().readUtf8();
+
+        assertTrue(body.contains("name=\"direct_messages_topic_id\""), body);
+        assertTrue(body.contains("123"), body);
+        assertTrue(body.contains("name=\"suggested_post_parameters\""), body);
+        assertTrue(body.contains("\"send_date\":1700000000"), body);
     }
 
     @Test
