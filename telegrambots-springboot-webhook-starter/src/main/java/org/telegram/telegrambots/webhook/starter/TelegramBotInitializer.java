@@ -3,6 +3,7 @@ package org.telegram.telegrambots.webhook.starter;
 import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.InitializingBean;
+import org.springframework.core.annotation.AnnotationUtils;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 
 import java.lang.reflect.InvocationTargetException;
@@ -37,7 +38,7 @@ public class TelegramBotInitializer implements InitializingBean {
 
     private void handleAfterRegistrationHook(Object bot) {
         Stream.of(bot.getClass().getMethods())
-                .filter(method -> method.getAnnotation(AfterBotRegistration.class) != null)
+                .filter(method -> AnnotationUtils.findAnnotation(method, AfterBotRegistration.class) != null)
                 .forEach(method -> handleAnnotatedMethod(bot, method));
 
     }
