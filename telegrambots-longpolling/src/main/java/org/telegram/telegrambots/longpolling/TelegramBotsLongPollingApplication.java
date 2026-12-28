@@ -19,6 +19,14 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
+/**
+ * Application entry point for long polling bots.
+ *
+ * <p>Each registered bot gets its own {@link OkHttpClient} and {@link ScheduledExecutorService},
+ * obtained from the corresponding {@link Supplier}s. Each {@code Supplier} must return a new
+ * instance on every call: the produced resources are owned by the {@link BotSession} and are
+ * released (shut down) when the bot is unregistered or the application is closed.</p>
+ */
 @Slf4j
 public class TelegramBotsLongPollingApplication implements AutoCloseable {
     private final AtomicBoolean isAppRunning = new AtomicBoolean(true);

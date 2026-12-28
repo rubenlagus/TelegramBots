@@ -99,7 +99,9 @@ public class BotSession implements AutoCloseable {
         } finally {
             // Release the non-daemon polling thread and HTTP resources owned by this session,
             // otherwise closing the application would not allow the JVM to terminate.
-            executor.shutdownNow();
+            // Use shutdown() instead of shutdownNow() so an in-flight update is not interrupted:
+            // this lets a final cleanup message sent by the updates consumer finish cleanly.
+            executor.shutdown();
             okHttpClient.dispatcher().executorService().shutdown();
             okHttpClient.connectionPool().evictAll();
         }
