@@ -347,6 +347,46 @@ public class TestTelegramBotsLongPollingApplicationIntegration {
     }
 
     @Test
+    public void testResourcesAreReleasedOnUnregisterBot() throws Exception {
+        Dispatcher dispatcher = getDispatcher(List.of(getFakeUpdates1()));
+        webServer.setDispatcher(dispatcher);
+
+        BotSession session = application.registerBot("TOKEN",
+                () -> telegramUrl,
+                new DefaultGetUpdatesGenerator(),
+                (LongPollingUpdateConsumer) updates -> {});
+
+        application.unregisterBot("TOKEN");
+
+        assertTrue(session.getExecutor().isShutdown(), "Scheduled executor should be shut down when bot is unregistered");
+        await().atMost(5, TimeUnit.SECONDS).until(session.getExecutor()::isTerminated);
+        assertTrue(
+                session.getOkHttpClient().dispatcher().executorService().isShutdown(),
+                "OkHttp dispatcher should be shut down when bot is unregistered"
+        );
+    }
+
+    @Test
+    public void testResourcesAreReleasedOnApplicationClose() throws Exception {
+        Dispatcher dispatcher = getDispatcher(List.of(getFakeUpdates1()));
+        webServer.setDispatcher(dispatcher);
+
+        BotSession session = application.registerBot("TOKEN",
+                () -> telegramUrl,
+                new DefaultGetUpdatesGenerator(),
+                (LongPollingUpdateConsumer) updates -> {});
+
+        application.close();
+
+        assertTrue(session.getExecutor().isShutdown(), "Scheduled executor should be shut down when application is closed");
+        await().atMost(5, TimeUnit.SECONDS).until(session.getExecutor()::isTerminated);
+        assertTrue(
+                session.getOkHttpClient().dispatcher().executorService().isShutdown(),
+                "OkHttp dispatcher should be shut down when application is closed"
+        );
+    }
+
+    @Test
     public void testConsumerIsClosedOnApplicationClose() throws Exception {
         AtomicBoolean closed = new AtomicBoolean(false);
         LongPollingUpdateConsumer consumer = new LongPollingUpdateConsumer() {
